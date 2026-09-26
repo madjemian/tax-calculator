@@ -15,7 +15,7 @@ const CalculatedValues = observer(() => {
   Logger.log('Calculated amount owed:', appStore.owed)
   return (
     <div style={{ marginTop: '2em', padding: '16px' }}>
-      <H3>Federal Tax</H3>
+      <H3>Federal Tax ({appStore.selectedYear})</H3>
       <div style={{ marginTop: '16px' }}>
         <div style={{ marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>
           <strong>Total Income</strong>
@@ -111,7 +111,7 @@ const CalculatedValues = observer(() => {
         </div>
 
         <div style={{ marginTop: '20px', marginBottom: '12px' }}>
-          <H3>California Tax</H3>
+          <H3>California Tax ({appStore.selectedYear})</H3>
         </div>
 
         <div style={{ marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>

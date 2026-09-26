@@ -3,6 +3,7 @@ import { TaxForm } from './TaxForm'
 
 export interface DeductionProvider {
   getPropertyTaxes(): number
+  getStandardDeduction?(): number
 }
 
 // https://www.irs.gov/pub/irs-pdf/f1040sa.pdf
@@ -25,6 +26,7 @@ export class ScheduleA extends TaxForm {
     // TODO charitable contributions from pub 526
     // TODO medical expenses from pub 502
     // TODO other deductions from pub 17
-    return Math.max(this.calculations.line17(), STANDARD_DEDUCTION)
+    const standardDeduction = this.deductionProvider.getStandardDeduction?.() ?? STANDARD_DEDUCTION
+    return Math.max(this.calculations.line17(), standardDeduction)
   }
 }

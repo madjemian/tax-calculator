@@ -1,25 +1,17 @@
 import type { UserInputStore } from '../stores/UserInputStore'
+import { CONFIG_2026, type CaliforniaTaxConfig } from '../config/taxYears'
 
-// California standard deduction for tax year 2026 (married filing jointly)
-export const CA_STANDARD_DEDUCTION = 11400
-
-export const CA_TAX_BRACKETS = [
-  { min: 0, max: 21512, rate: 0.01, offset: 0 },
-  { min: 21512, max: 50998, rate: 0.02, offset: 215.12 },
-  { min: 50998, max: 80490, rate: 0.04, offset: 804.84 },
-  { min: 80490, max: 111732, rate: 0.06, offset: 1984.52 },
-  { min: 111732, max: 141212, rate: 0.08, offset: 3859.04 },
-  { min: 141212, max: 721318, rate: 0.093, offset: 6217.44 },
-  { min: 721318, max: 865574, rate: 0.103, offset: 60167.30 },
-  { min: 865574, max: 1442628, rate: 0.113, offset: 75025.67 },
-  { min: 1442628, max: Infinity, rate: 0.123, offset: 140232.77 }
-]
+// California standard deduction for tax year 2026 (kept for backwards compatibility)
+export const CA_STANDARD_DEDUCTION = CONFIG_2026.california.standardDeduction
+export const CA_TAX_BRACKETS = CONFIG_2026.california.brackets
 
 export class CaliforniaTax {
-  private store: UserInputStore
+  protected store: UserInputStore
+  protected config: CaliforniaTaxConfig
 
-  constructor(store: UserInputStore) {
+  constructor(store: UserInputStore, config: CaliforniaTaxConfig = CONFIG_2026.california) {
     this.store = store
+    this.config = config
   }
 
   // Calculate CA tax on the full taxable income (worldwide taxable income)
@@ -38,7 +30,7 @@ export class CaliforniaTax {
   private calculateTaxFromBrackets(income: number): number {
     if (income <= 0) return 0
 
-    for (const bracket of CA_TAX_BRACKETS) {
+    for (const bracket of this.config.brackets) {
       if (income <= bracket.max) {
         const taxableAtThisBracket = income - bracket.min
         return bracket.offset + (taxableAtThisBracket * bracket.rate)
@@ -46,7 +38,7 @@ export class CaliforniaTax {
     }
     
     // Should never reach here due to infinity bracket, but fallback
-    const topBracket = CA_TAX_BRACKETS[CA_TAX_BRACKETS.length - 1]
+    const topBracket = this.config.brackets[this.config.brackets.length - 1]
     const taxableAtTopBracket = income - topBracket.min
     return topBracket.offset + (taxableAtTopBracket * topBracket.rate)
   }

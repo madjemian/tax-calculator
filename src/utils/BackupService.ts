@@ -25,16 +25,16 @@ export class BackupService {
   private static readonly APP_VERSION = '1.0.0'
   private static readonly TAX_YEAR = '2026'
 
-  static generateBackupFilename(): string {
+  static generateBackupFilename(taxYear: string = this.TAX_YEAR): string {
     const now = new Date()
     const timestamp = now.toISOString().replace(/[:.]/g, '-').split('.')[0]
-    return `tax-backup-${this.TAX_YEAR}-${timestamp}.json`
+    return `tax-backup-${taxYear}-${timestamp}.json`
   }
 
-  static createBackup(userData: UserInputData): BackupFile {
+  static createBackup(userData: UserInputData, taxYear: string = this.TAX_YEAR): BackupFile {
     const metadata: BackupMetadata = {
       version: this.BACKUP_VERSION,
-      taxYear: this.TAX_YEAR,
+      taxYear,
       timestamp: new Date().toISOString(),
       appVersion: this.APP_VERSION,
     }
@@ -45,22 +45,21 @@ export class BackupService {
     }
   }
 
-  static exportToFile(userData: UserInputData): void {
-    const backup = this.createBackup(userData)
+  static exportToFile(userData: UserInputData, taxYear?: string): void {
+    const backup = this.createBackup(userData, taxYear)
     const jsonString = JSON.stringify(backup, null, 2)
     const blob = new Blob([jsonString], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
-
     const link = document.createElement('a')
     link.href = url
-    link.download = this.generateBackupFilename()
+    link.download = this.generateBackupFilename(taxYear)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
   }
 
-  static validateAndNormalizeBackupFile(backupData: any): BackupValidationResult & { normalizedData?: UserInputData } {
+  static validateAndNormalizeBackupFile(backupData: any, targetTaxYear?: string): BackupValidationResult & { normalizedData?: UserInputData } {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -77,8 +76,8 @@ export class BackupService {
       }
       if (!backupData.metadata.taxYear) {
         warnings.push('Missing tax year')
-      } else if (backupData.metadata.taxYear !== this.TAX_YEAR) {
-        warnings.push(`Backup is for tax year ${backupData.metadata.taxYear}, current app is for ${this.TAX_YEAR}`)
+      } else if (targetTaxYear && backupData.metadata.taxYear !== targetTaxYear) {
+        warnings.push(`Backup is for tax year ${backupData.metadata.taxYear}, current selection is for ${targetTaxYear}`)
       }
       if (!backupData.metadata.timestamp) {
         warnings.push('Missing backup timestamp')

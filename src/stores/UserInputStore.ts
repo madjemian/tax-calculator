@@ -2,7 +2,7 @@ import { makeAutoObservable } from 'mobx'
 import { v4 as uuidv4 } from 'uuid'
 import type { W2Income, OptionExercise, InvestmentIncome, QuarterlyData, BusinessIncome, RothConversion } from '../types'
 import { BackupService } from '../utils/BackupService'
-import { CA_STANDARD_DEDUCTION } from '../taxforms/CaliforniaTax'
+import { getTaxYearConfig } from '../config/taxYears'
 
 export type UserInputData = {
   w2Income: W2Income[]
@@ -25,11 +25,14 @@ export type UserInputData = {
   taxPaidQ4: number
   optionExerciseWithholding: number
   foreignTaxCredit: number
+  taxYear?: string
 }
 
 export class UserInputStore implements UserInputData {
   // This class will handle user inputs for the tax calculator
   // It will manage the state of user inputs and provide methods to update them
+
+  taxYear: string = '2026'
 
   // Work income fields
   w2Income: W2Income[] = []
@@ -72,9 +75,10 @@ export class UserInputStore implements UserInputData {
   optionExerciseWithholding: number = 0
   foreignTaxCredit: number = 0
 
-  constructor(initialData?: UserInputData) {
+  constructor(initialData?: UserInputData, taxYear: string = '2026') {
     // Initialize any necessary state or properties here
     makeAutoObservable(this)
+    this.taxYear = taxYear
     if (initialData) {
       this.deserialize(initialData)
     } else {
@@ -84,8 +88,13 @@ export class UserInputStore implements UserInputData {
     }
   }
 
+  setTaxYear(year: string) {
+    this.taxYear = year
+  }
+
   serialize(): UserInputData {
     return {
+      taxYear: this.taxYear,
       w2Income: this.w2Income,
       businessIncome: this.businessIncome,
       optionExercises: this.optionExercises,
@@ -111,6 +120,9 @@ export class UserInputStore implements UserInputData {
 
   deserialize(data: UserInputData) {
     if (data) {
+      if (data.taxYear) {
+        this.taxYear = data.taxYear
+      }
       this.w2Income = data.w2Income || []
       this.businessIncome = data.businessIncome || []
       this.optionExercises = data.optionExercises || []
@@ -352,9 +364,13 @@ export class UserInputStore implements UserInputData {
     return this._401kContribution + this._403bContribution
   }
 
+  get caStandardDeduction(): number {
+    return getTaxYearConfig(this.taxYear).california.standardDeduction
+  }
+
   // California standard deduction or itemized deductions (property taxes without federal SALT cap)
   get totalCADeductions(): number {
-    return Math.max(this.propertyTaxes, CA_STANDARD_DEDUCTION)
+    return Math.max(this.propertyTaxes, this.caStandardDeduction)
   }
 
   // Worldwide AGI for California tax purposes (includes out-of-state tax-free interest as CA taxable)
@@ -424,12 +440,68 @@ export class UserInputStore implements UserInputData {
     return Math.min(this.totalCATaxableIncome / worldwideAGI, 1.0)
   }
 
-  exportBackup() {
-    const userData = this.serialize()
-    BackupService.exportToFile(userData)
+  rolloverFrom(priorStore: UserInputStore, keepAmounts: boolean = false) {
+    if (keepAmounts) {
+      const data = priorStore.serialize()
+      this.deserialize(data)
+      return
+    }
+
+    // Copy structure with 0 income amounts
+    this.w2Income = priorStore.w2Income.map(w => ({
+      id: uuidv4(),
+      name: w.name,
+      income: 0,
+      withholding: 0,
+      daysInCA: w.daysInCA
+    }))
+
+    this.businessIncome = priorStore.businessIncome.map(b => ({
+      id: uuidv4(),
+      name: b.name,
+      income: 0,
+      expenses: 0
+    }))
+
+    this.optionExercises = []
+    this.rothConversions = []
+
+    this.w2IncomeQuarterly = { q1: 0, q2: 0, q3: 0, q4: 0 }
+    this.businessProfitQuarterly = { q1: 0, q2: 0, q3: 0, q4: 0 }
+    this.withholdingQuarterly = { q1: 0, q2: 0, q3: 0, q4: 0 }
+
+    this.investmentIncome = {
+      taxFreeInterest: { q1: 0, q2: 0, q3: 0, q4: 0 },
+      taxableInterest: { q1: 0, q2: 0, q3: 0, q4: 0 },
+      qualifiedDividends: { q1: 0, q2: 0, q3: 0, q4: 0 },
+      nonQualifiedDividends: { q1: 0, q2: 0, q3: 0, q4: 0 },
+      longTermCapitalGains: { q1: 0, q2: 0, q3: 0, q4: 0 },
+      shortTermCapitalGains: { q1: 0, q2: 0, q3: 0, q4: 0 },
+    }
+
+    // Deductions carry over as baselines for planning
+    this.hsaContribution = priorStore.hsaContribution
+    this._401kContribution = priorStore._401kContribution
+    this._403bContribution = priorStore._403bContribution
+    this.propertyTaxes = priorStore.propertyTaxes
+
+    // Taxes paid reset to 0 for new year
+    this.withholding1 = 0
+    this.withholding2 = 0
+    this.taxPaidQ1 = 0
+    this.taxPaidQ2 = 0
+    this.taxPaidQ3 = 0
+    this.taxPaidQ4 = 0
+    this.optionExerciseWithholding = 0
+    this.foreignTaxCredit = 0
   }
 
-  async importBackup(): Promise<{ success: boolean; message: string }> {
+  exportBackup(taxYear?: string) {
+    const userData = this.serialize()
+    BackupService.exportToFile(userData, taxYear || this.taxYear)
+  }
+
+  async importBackup(targetTaxYear?: string): Promise<{ success: boolean; message: string }> {
     try {
       const result = await BackupService.importFromFile()
 
@@ -438,7 +510,7 @@ export class UserInputStore implements UserInputData {
       }
 
       if (result.data) {
-        BackupService.exportToFile(this.serialize())
+        BackupService.exportToFile(this.serialize(), targetTaxYear || this.taxYear)
 
         this.deserialize(result.data)
 

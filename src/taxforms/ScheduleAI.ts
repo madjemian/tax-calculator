@@ -1,5 +1,5 @@
 import { UserInputStore } from '../stores/UserInputStore'
-import { Form1040 } from './1040'
+import { TaxFormFactory } from './TaxFormFactory'
 
 export const PERIODS = [
   { name: 'Jan 1 - Mar 31', months: 3, factor: 4, label: 'Q1' },
@@ -172,7 +172,7 @@ export function calculateScheduleAI(
     mockStore.investmentIncome.shortTermCapitalGains.q1 = periodSTG * factor
 
     // Calculate Tax
-    const form1040 = new Form1040(mockStore)
+    const form1040 = TaxFormFactory.createForm1040(store.taxYear || '2026', mockStore)
     const annualizedTax = form1040.tax
     const annualizedAGI = form1040.getAgi()
     

@@ -3,6 +3,7 @@ import { TaxForm } from './TaxForm'
 export interface ScheduleSEProvider {
   getTotalBusinessProfit(): number
   getW2Income(): number
+  getSocialSecurityWageBase?(): number
 }
 
 // https://www.irs.gov/pub/irs-pdf/f1040sse.pdf
@@ -25,7 +26,7 @@ export class ScheduleSE extends TaxForm {
       line4a: () => this.calculations.line4() < 400 ? 0 : this.calculations.line4(),
       
       // Social Security Tax calculation
-      line7: () => ScheduleSE.SS_WAGE_BASE,
+      line7: () => this.provider.getSocialSecurityWageBase?.() ?? ScheduleSE.SS_WAGE_BASE,
       line8a: () => this.provider.getW2Income(),
       line9: () => Math.max(0, this.calculations.line7() - this.calculations.line8a()),
       line10: () => Math.min(this.calculations.line4a(), this.calculations.line9()) * 0.124,

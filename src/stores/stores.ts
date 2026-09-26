@@ -3,33 +3,58 @@ import { UserInputStore, type UserInputData } from './UserInputStore'
 import { autorun } from 'mobx'
 import { AppStore } from './AppStore'
 import { Logger } from '../utils/Logger'
+import { SUPPORTED_TAX_YEARS, DEFAULT_TAX_YEAR } from '../config/taxYears'
 
-const TAX_YEAR = '2026'
-const LOCAL_STORAGE_KEY = `taxCalculatorData-${TAX_YEAR}`
+const ACTIVE_YEAR_STORAGE_KEY = 'taxCalculatorActiveYear'
 
-const initialDataString = localStorage.getItem(LOCAL_STORAGE_KEY)
-let userInputStore: UserInputStore
-if (initialDataString) {
-  try {
-    const initialData = JSON.parse(initialDataString) as UserInputData
-    userInputStore = new UserInputStore(initialData)
-  } catch (error) {
-    Logger.error('Failed to parse user input data from localStorage:', error)
-    localStorage.setItem('errorUserInputData', initialDataString)
-    Logger.error('Stored data has been saved to errorUserInputData in localStorage for debugging.')
-    Logger.error(initialDataString)
-    userInputStore = new UserInputStore() // Fallback to default store if parsing fails
+export function loadStoreForYear(year: string): UserInputStore {
+  const key = `taxCalculatorData-${year}`
+  const dataString = localStorage.getItem(key)
+  if (dataString) {
+    try {
+      const data = JSON.parse(dataString) as UserInputData
+      return new UserInputStore(data, year)
+    } catch (error) {
+      Logger.error(`Failed to parse user input data from localStorage[${key}]:`, error)
+      localStorage.setItem(`errorUserInputData-${year}`, dataString)
+      return new UserInputStore(undefined, year)
+    }
   }
-} else {
-  userInputStore = new UserInputStore() // Initialize with default values if no data in localStorage
+  return new UserInputStore(undefined, year)
 }
-export const userInputStoreContext = createContext(userInputStore)
 
-const appStore = new AppStore(userInputStore)
+const savedActiveYear = localStorage.getItem(ACTIVE_YEAR_STORAGE_KEY)
+const initialYear = (savedActiveYear && (SUPPORTED_TAX_YEARS as readonly string[]).includes(savedActiveYear))
+  ? savedActiveYear
+  : DEFAULT_TAX_YEAR
+
+const appStore = new AppStore(undefined, initialYear)
+
+// Pre-load all supported years
+for (const year of SUPPORTED_TAX_YEARS) {
+  const store = loadStoreForYear(year)
+  appStore.registerUserInputStore(year, store)
+}
+
 export const appStoreContext = createContext(appStore)
 
+// Provided for backward compatibility
+export const userInputStoreContext = createContext(appStore.currentUserInputStore)
+
+// Auto-save active year
 autorun(() => {
-  const serializedData = userInputStore.serialize()
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(serializedData))
-  Logger.log(`User input data saved to localStorage[${LOCAL_STORAGE_KEY}]:`, serializedData)
+  const activeYear = appStore.selectedYear
+  localStorage.setItem(ACTIVE_YEAR_STORAGE_KEY, activeYear)
 })
+
+// Auto-save each year's data when changed
+for (const year of SUPPORTED_TAX_YEARS) {
+  const store = appStore.getUserInputStore(year)
+  autorun(() => {
+    const serializedData = store.serialize()
+    const key = `taxCalculatorData-${year}`
+    localStorage.setItem(key, JSON.stringify(serializedData))
+    Logger.log(`User input data saved to localStorage[${key}]:`, serializedData)
+  })
+}
+

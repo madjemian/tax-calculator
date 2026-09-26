@@ -1,7 +1,7 @@
 import { Tabs, Tab } from '@blueprintjs/core'
 import { observer } from 'mobx-react-lite'
 import { useContext } from 'react'
-import { userInputStoreContext } from '../../stores/stores'
+import { appStoreContext } from '../../stores/stores'
 import WorkIncomeTab from './WorkIncomeTab'
 import InvestmentIncomeTab from './InvestmentIncomeTab'
 import DeductionsTab from './DeductionsTab'
@@ -9,7 +9,8 @@ import TaxesPaidTab from './TaxesPaidTab'
 import EstimatedPaymentsTab from './EstimatedPaymentsTab'
 
 const TabbedUserInputs = observer(() => {
-  const userInputStore = useContext(userInputStoreContext)
+  const appStore = useContext(appStoreContext)
+  const userInputStore = appStore.currentUserInputStore
 
   return (
     <Tabs id="user-input-tabs" defaultSelectedTabId="work-income">

@@ -7,25 +7,16 @@ import { Schedule3, type CreditProvider } from './Schedule3'
 import { TaxForm } from './TaxForm'
 import { QualifiedDividendsAndCapitalGainsWorksheet, type QualifiedDividendsAndCapitalGainsProvider } from './QualifiedDividendsAndCapitalGainsWorksheet'
 import { Logger } from '../utils/Logger'
+import { CONFIG_2026, type TaxYearConfig, type TaxBracket } from '../config/taxYears'
 
-// magic numbers for tax year 2026
-export const STANDARD_DEDUCTION = 32200
-export const ZERO_PERCENT_CAP_GAINS_LIMIT = 98900
-export const FIFTEEN_PERCENT_CAP_GAINS_LIMIT = 613700
-export const ADDITIONAL_MEDICARE_TAX_THRESHOLD = 250000
-export const NIIT_THRESHOLD = 250000
-export const MAX_CAPITAL_LOSS_DEDUCTION = -3000
-
-// Tax brackets for tax year 2026
-export const TAX_BRACKETS = [
-  { min: 0, max: 24800, rate: 0.10, offset: 0 },
-  { min: 24800, max: 100800, rate: 0.12, offset: 2480 },
-  { min: 100800, max: 211400, rate: 0.22, offset: 11720 },
-  { min: 211400, max: 403550, rate: 0.24, offset: 36192 },
-  { min: 403550, max: 512450, rate: 0.32, offset: 82344 },
-  { min: 512450, max: 768700, rate: 0.35, offset: 117144 },
-  { min: 768700, max: Infinity, rate: 0.37, offset: 208606.5 }
-]
+// magic numbers for tax year 2026 (kept for backwards compatibility)
+export const STANDARD_DEDUCTION = CONFIG_2026.federal.standardDeduction
+export const ZERO_PERCENT_CAP_GAINS_LIMIT = CONFIG_2026.federal.zeroPercentCapGainsLimit
+export const FIFTEEN_PERCENT_CAP_GAINS_LIMIT = CONFIG_2026.federal.fifteenPercentCapGainsLimit
+export const ADDITIONAL_MEDICARE_TAX_THRESHOLD = CONFIG_2026.federal.additionalMedicareThreshold
+export const NIIT_THRESHOLD = CONFIG_2026.federal.niitThreshold
+export const MAX_CAPITAL_LOSS_DEDUCTION = CONFIG_2026.federal.maxCapitalLossDeduction
+export const TAX_BRACKETS = CONFIG_2026.federal.brackets
 
 // https://www.irs.gov/pub/irs-pdf/f1040.pdf
 export class Form1040 extends TaxForm
@@ -36,7 +27,8 @@ export class Form1040 extends TaxForm
   QualifiedDividendsAndCapitalGainsProvider {
   // This class will represent the 1040 tax form
 
-  private store: UserInputStore
+  protected store: UserInputStore
+  protected config: TaxYearConfig
 
   private schedule1: Schedule1
   private schedule2: Schedule2
@@ -44,9 +36,10 @@ export class Form1040 extends TaxForm
   private scheduleA: ScheduleA
   private scheduleD: ScheduleD
 
-  constructor(store: UserInputStore) {
+  constructor(store: UserInputStore, config: TaxYearConfig = CONFIG_2026) {
     super()
     this.store = store
+    this.config = config
     this.schedule1 = new Schedule1(this)
     this.schedule2 = new Schedule2(this)
     this.schedule3 = new Schedule3(this)
@@ -62,7 +55,7 @@ export class Form1040 extends TaxForm
       line3b: () => this.store.totalDividends,
       line4a: () => this.store.totalRothConversions, // IRA distributions
       line4b: () => this.store.totalRothConversions, // Taxable amount (Roth conversions)
-      line7: () => Math.max(this.scheduleD.line16, MAX_CAPITAL_LOSS_DEDUCTION), // From Schedule D
+      line7: () => Math.max(this.scheduleD.line16, this.config.federal.maxCapitalLossDeduction), // From Schedule D
       line8: () => this.schedule1.additionalIncome, // From Schedule 1
       line10: () => this.schedule1.incomeAdjustments, // From Schedule 1
       line9: () => this.calculations.line1z() + this.calculations.line2b() + this.calculations.line3b() + this.calculations.line4b() + this.calculations.line7() + this.calculations.line8(), // Total income
@@ -183,9 +176,27 @@ export class Form1040 extends TaxForm
     return this.store.propertyTaxes
   }
 
+  getStandardDeduction(): number {
+    return this.config.federal.standardDeduction
+  }
+
   // CreditProvider implementation
   getForeignTaxCredit(): number {
     return this.store.foreignTaxCredit
+  }
+
+  // Additional Medicare & NIIT provider implementations
+  getAdditionalMedicareTaxThreshold(): number {
+    return this.config.federal.additionalMedicareThreshold
+  }
+
+  getNIITThreshold(): number {
+    return this.config.federal.niitThreshold
+  }
+
+  // ScheduleSE provider implementation
+  getSocialSecurityWageBase(): number {
+    return this.config.federal.socialSecurityWageBase
   }
 
   // QualifiedDividendsAndCapitalGainsProvider implementation
@@ -197,9 +208,25 @@ export class Form1040 extends TaxForm
     return this.calculations.line3a()
   }
 
+  getZeroPercentCapGainsLimit(): number {
+    return this.config.federal.zeroPercentCapGainsLimit
+  }
+
+  getFifteenPercentCapGainsLimit(): number {
+    return this.config.federal.fifteenPercentCapGainsLimit
+  }
+
+  getTaxBrackets(): TaxBracket[] {
+    return this.config.federal.brackets
+  }
+
+  getTaxYear(): string {
+    return this.config.year
+  }
+
   get marginalTaxBracket(): { rate: number, remaining: number } {
     const taxableIncome = this.calculations.line15()
-    const bracket = TAX_BRACKETS.find((b) => taxableIncome >= b.min && taxableIncome <= b.max)
+    const bracket = this.config.federal.brackets.find((b) => taxableIncome >= b.min && taxableIncome <= b.max)
 
     if (!bracket) {
       // Should not happen given the catch-all last bracket, but safe fallback

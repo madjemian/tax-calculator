@@ -1,19 +1,20 @@
 import { H3, Button, Divider, Intent } from '@blueprintjs/core'
 import { observer } from 'mobx-react-lite'
 import { useContext, useState } from 'react'
-import { userInputStoreContext } from '../stores/stores'
+import { appStoreContext } from '../stores/stores'
 import { NumericFormat } from 'react-number-format'
 import { Logger } from '../utils/Logger'
 
 const InputSummary = observer(() => {
-  const userInputStore = useContext(userInputStoreContext)
+  const appStore = useContext(appStoreContext)
+  const userInputStore = appStore.currentUserInputStore
   const [isImporting, setIsImporting] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
 
   const handleExportBackup = () => {
     try {
-      userInputStore.exportBackup()
-      setMessage({ text: 'Backup exported successfully!', isError: false })
+      userInputStore.exportBackup(appStore.selectedYear)
+      setMessage({ text: `Backup for ${appStore.selectedYear} exported successfully!`, isError: false })
       setTimeout(() => setMessage(null), 3000)
     } catch (error) {
       setMessage({ text: 'Failed to export backup', isError: true })
@@ -26,7 +27,7 @@ const InputSummary = observer(() => {
     if (isImporting) return
     
     const userConfirmed = window.confirm(
-      'This will restore data from a backup file and replace all current data. ' +
+      `This will restore data for Tax Year ${appStore.selectedYear} from a backup file and replace current inputs. ` +
       'Your current data will be automatically backed up first. Continue?'
     )
     
@@ -34,7 +35,7 @@ const InputSummary = observer(() => {
 
     setIsImporting(true)
     try {
-      const result = await userInputStore.importBackup()
+      const result = await userInputStore.importBackup(appStore.selectedYear)
       setMessage({ text: result.message, isError: !result.success })
       setTimeout(() => setMessage(null), result.success ? 3000 : 5000)
     } catch (error) {
@@ -48,7 +49,7 @@ const InputSummary = observer(() => {
 
   return (
     <div style={{ marginTop: '2em', padding: '16px' }}>
-      <H3>Input Summary</H3>
+      <H3>Input Summary ({appStore.selectedYear})</H3>
       <div style={{ marginTop: '16px' }}>
         <div style={{ marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>
           <strong>W2 Income</strong>

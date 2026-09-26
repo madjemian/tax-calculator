@@ -1,18 +1,70 @@
 import { makeAutoObservable } from 'mobx';
-import type { UserInputStore } from './UserInputStore';
+import { UserInputStore } from './UserInputStore';
 import { Form1040 } from '../taxforms/1040';
 import { CaliforniaTax } from '../taxforms/CaliforniaTax';
+import { TaxFormFactory } from '../taxforms/TaxFormFactory';
+import { DEFAULT_TAX_YEAR } from '../config/taxYears';
 
 export class AppStore {
-  private userInputStore: UserInputStore
-  private form1040: Form1040
-  private californiaTax: CaliforniaTax
+  selectedYear: string
+  private userStores: Map<string, UserInputStore> = new Map()
 
-  constructor(userInputStore: UserInputStore) {
-    this.userInputStore = userInputStore
-    this.form1040 = new Form1040(userInputStore)
-    this.californiaTax = new CaliforniaTax(userInputStore)
+  constructor(userInputStore?: UserInputStore, initialYear: string = DEFAULT_TAX_YEAR) {
+    this.selectedYear = initialYear
+    if (userInputStore) {
+      userInputStore.setTaxYear(initialYear)
+      this.userStores.set(initialYear, userInputStore)
+    }
     makeAutoObservable(this)
+  }
+
+  // Active UserInputStore for the selected tax year
+  get currentUserInputStore(): UserInputStore {
+    let store = this.userStores.get(this.selectedYear)
+    if (!store) {
+      store = new UserInputStore(undefined, this.selectedYear)
+      this.userStores.set(this.selectedYear, store)
+    }
+    return store
+  }
+
+  // Backward compatibility getter
+  get userInputStore(): UserInputStore {
+    return this.currentUserInputStore
+  }
+
+  // Access specific year's store
+  getUserInputStore(year: string): UserInputStore {
+    let store = this.userStores.get(year)
+    if (!store) {
+      store = new UserInputStore(undefined, year)
+      this.userStores.set(year, store)
+    }
+    return store
+  }
+
+  // Register an initialized store for a specific year
+  registerUserInputStore(year: string, store: UserInputStore) {
+    store.setTaxYear(year)
+    this.userStores.set(year, store)
+  }
+
+  setTaxYear(year: string) {
+    this.selectedYear = year
+  }
+
+  rolloverFromPriorYear(fromYear: string = '2026', keepAmounts: boolean = false) {
+    const priorStore = this.getUserInputStore(fromYear)
+    const currentStore = this.currentUserInputStore
+    currentStore.rolloverFrom(priorStore, keepAmounts)
+  }
+
+  get form1040(): Form1040 {
+    return TaxFormFactory.createForm1040(this.selectedYear, this.currentUserInputStore)
+  }
+
+  get californiaTax(): CaliforniaTax {
+    return TaxFormFactory.createCaliforniaTax(this.selectedYear, this.currentUserInputStore)
   }
 
   get tax(): number {

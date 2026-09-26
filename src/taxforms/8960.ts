@@ -6,6 +6,7 @@ export interface NetInvestmentIncomeTaxProvider {
   getOrdinaryDividends(): number
   getNetCapitalGain(): number
   getModifiedAGI(): number
+  getNIITThreshold?(): number
 }
 
 export class Form8960 extends TaxForm {
@@ -24,7 +25,7 @@ export class Form8960 extends TaxForm {
       line8: () => this.calculations.line1() + this.calculations.line2() + this.calculations.line5d(), // total net investment income
       line12: () => this.calculations.line8(), // Net investment Income (NII)
       line13: () => this.provider.getModifiedAGI(), // Modified Adjusted Gross Income (MAGI)
-      line14: () => NIIT_THRESHOLD,
+      line14: () => this.provider.getNIITThreshold?.() ?? NIIT_THRESHOLD,
       line15: () => Math.max(0, this.calculations.line13() - this.calculations.line14()), // Excess MAGI over threshold
       line16: () => Math.min(this.calculations.line12(), this.calculations.line15()), // Lesser of NII or excess MAGI
       line17: () => this.calculations.line16() * 0.038, // 3.8% tax
