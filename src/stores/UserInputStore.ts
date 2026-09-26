@@ -503,7 +503,7 @@ export class UserInputStore implements UserInputData {
 
   async importBackup(targetTaxYear?: string): Promise<{ success: boolean; message: string }> {
     try {
-      const result = await BackupService.importFromFile()
+      const result = await BackupService.importFromFile(targetTaxYear || this.taxYear)
 
       if (!result.success) {
         return { success: false, message: result.error || 'Failed to import backup' }

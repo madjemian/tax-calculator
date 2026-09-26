@@ -1,27 +1,57 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { NumericFormat } from 'react-number-format'
 import { InputGroup } from '@blueprintjs/core'
 
-const NumberInput = (props: {value: number, changeFunction?: (value: number) => void}) => {
-  // keep a local state for the input value as a number
-  const [inputValue, setInputValue] = useState<number>(props.value)
+interface NumberInputProps {
+  value: number
+  changeFunction?: (value: number) => void
+  allowNegative?: boolean
+}
+
+const NumberInput = ({ value, changeFunction, allowNegative = true }: NumberInputProps) => {
+  // Allow string while user is typing intermediate states like "-", "", "-0", or decimals
+  const [inputValue, setInputValue] = useState<number | string>(value)
+
+  // Sync internal state when external value prop changes
+  useEffect(() => {
+    setInputValue(value)
+  }, [value])
+
+  const commitChange = () => {
+    const parsed = typeof inputValue === 'number' ? inputValue : parseFloat(inputValue)
+    const finalValue = isNaN(parsed) ? 0 : parsed
+    setInputValue(finalValue)
+    changeFunction?.(finalValue)
+  }
 
   return (
     <NumericFormat
       thousandSeparator
+      allowNegative={allowNegative}
       customInput={InputGroup}
       value={inputValue}
-      onValueChange={(e) => setInputValue(parseFloat(e.value))}
-      onBlur={() => {
-        // TODO: keep track of changes so we can implement undo/redo
-        // can potentially implement by pushing a thunk into a stack on every change
-        // if the input value is not a number, reset it to 0
-        let finalValue = inputValue
-        if (isNaN(finalValue)) {
-          finalValue = 0
-          setInputValue(0)
+      onValueChange={(values, sourceInfo) => {
+        if (sourceInfo.source === 'event') {
+          // If typing incomplete input like "-" or empty string or "-0" or trailing decimal, preserve the string
+          if (
+            values.value === '' ||
+            values.value === '-' ||
+            values.value === '-0' ||
+            values.value.endsWith('.')
+          ) {
+            setInputValue(values.value)
+          } else {
+            setInputValue(values.floatValue ?? 0)
+          }
         }
-        return props.changeFunction && props.changeFunction(finalValue)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commitChange()
+        }
+      }}
+      onBlur={() => {
+        commitChange()
       }}
     />
   )

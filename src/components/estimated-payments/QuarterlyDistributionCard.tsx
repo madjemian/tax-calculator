@@ -1,4 +1,4 @@
-import { Card, Callout, FormGroup } from '@blueprintjs/core'
+import { Card, Callout, FormGroup, Button } from '@blueprintjs/core'
 import { observer } from 'mobx-react-lite'
 import { NumericFormat } from 'react-number-format'
 import NumberInput from '../NumberInput'
@@ -86,9 +86,10 @@ export const QuarterlyDistributionCard = observer(({
             </FormGroup>
           </div>
           <div style={{ marginTop: '10px' }}>
-            <button
-              type="button"
-              className="bp4-button"
+            <Button
+              small
+              outlined
+              text="Distribute Evenly"
               onClick={() => {
                 const quarter = totalAmount / 4
                 onValueChange('q1', quarter)
@@ -96,9 +97,7 @@ export const QuarterlyDistributionCard = observer(({
                 onValueChange('q3', quarter)
                 onValueChange('q4', quarter)
               }}
-            >
-              Distribute Evenly
-            </button>
+            />
           </div>
         </Card>
       </div>

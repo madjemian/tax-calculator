@@ -221,7 +221,7 @@ export class BackupService {
     }
   }
 
-  static async importFromFile(): Promise<{ success: boolean; data?: UserInputData; error?: string; warnings?: string[] }> {
+  static async importFromFile(targetTaxYear?: string): Promise<{ success: boolean; data?: UserInputData; error?: string; warnings?: string[] }> {
     return new Promise((resolve) => {
       const input = document.createElement('input')
       input.type = 'file'
@@ -237,7 +237,7 @@ export class BackupService {
         try {
           const text = await file.text()
           const backupData = JSON.parse(text)
-          const validation = this.validateAndNormalizeBackupFile(backupData)
+          const validation = this.validateAndNormalizeBackupFile(backupData, targetTaxYear)
 
           if (!validation.isValid) {
             resolve({
