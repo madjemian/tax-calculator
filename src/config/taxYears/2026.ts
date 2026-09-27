@@ -10,6 +10,12 @@ export const CONFIG_2026: TaxYearConfig = {
     niitThreshold: 250000,
     maxCapitalLossDeduction: -3000,
     socialSecurityWageBase: 181800,
+    educationCredit: {
+      maxQualifiedExpenses: 10000,
+      creditRate: 0.20,
+      phaseoutStart: 160000,
+      phaseoutEnd: 180000,
+    },
     brackets: [
       { min: 0, max: 24800, rate: 0.10, offset: 0 },
       { min: 24800, max: 100800, rate: 0.12, offset: 2480 },

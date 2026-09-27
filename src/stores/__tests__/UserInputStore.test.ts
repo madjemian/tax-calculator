@@ -28,6 +28,7 @@ const makeTestData = (overrides: Partial<UserInputData> = {}): UserInputData => 
   taxPaidQ4: 0,
   optionExerciseWithholding: 0,
   foreignTaxCredit: 0,
+  qualifiedEducationExpenses: 0,
   ...overrides,
 });
 
@@ -560,8 +561,10 @@ describe('UserInputStore', () => {
       store.hsaContribution = 4000;
       store.taxPaidQ2 = 1500;
       store.foreignTaxCredit = 200;
+      store.setQualifiedEducationExpenses(8500);
 
       const serialized = store.serialize();
+      expect(serialized.qualifiedEducationExpenses).toBe(8500);
       const store2 = new UserInputStore(serialized);
 
       expect(store2.w2Income[0].name).toBe('Alice');
@@ -574,6 +577,7 @@ describe('UserInputStore', () => {
       expect(store2.hsaContribution).toBe(4000);
       expect(store2.taxPaidQ2).toBe(1500);
       expect(store2.foreignTaxCredit).toBe(200);
+      expect(store2.qualifiedEducationExpenses).toBe(8500);
     });
 
     it('should handle deserialization with missing investment income fields gracefully', () => {

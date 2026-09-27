@@ -5,6 +5,13 @@ export interface TaxBracket {
   offset: number
 }
 
+export interface EducationCreditConfig {
+  maxQualifiedExpenses: number
+  creditRate: number
+  phaseoutStart: number
+  phaseoutEnd: number
+}
+
 export interface FederalTaxConfig {
   standardDeduction: number
   zeroPercentCapGainsLimit: number
@@ -13,6 +20,7 @@ export interface FederalTaxConfig {
   niitThreshold: number
   maxCapitalLossDeduction: number
   socialSecurityWageBase: number
+  educationCredit: EducationCreditConfig
   brackets: TaxBracket[]
 }
 

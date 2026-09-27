@@ -130,6 +130,7 @@ describe('Multi-Year Tax Architecture', () => {
       store2026.hsaContribution = 4150
       store2026._401kContribution = 23000
       store2026.propertyTaxes = 12000
+      store2026.qualifiedEducationExpenses = 10000
       store2026.taxPaidQ1 = 3000
 
       appStore.setTaxYear('2027')
@@ -149,13 +150,27 @@ describe('Multi-Year Tax Architecture', () => {
       expect(store2027.businessIncome[0].name).toBe('Consulting LLC')
       expect(store2027.businessIncome[0].income).toBe(0)
 
-      // Deductions carry forward as baselines
+      // Deductions and credits carry forward as baselines
       expect(store2027.hsaContribution).toBe(4150)
       expect(store2027._401kContribution).toBe(23000)
       expect(store2027.propertyTaxes).toBe(12000)
+      expect(store2027.qualifiedEducationExpenses).toBe(10000)
 
       // Taxes paid reset
       expect(store2027.taxPaidQ1).toBe(0)
+    })
+
+    it('should calculate Form 8863 Lifetime Learning Credit correctly in 2027', () => {
+      const appStore = new AppStore(undefined, '2027')
+      const store2027 = appStore.currentUserInputStore
+      store2027.w2Income = []
+      store2027.addW2Income('Grad Student Tech', 120000)
+      store2027.qualifiedEducationExpenses = 12000 // capped at $10k -> $2,000 credit
+
+      expect(appStore.tentativeLifetimeLearningCredit).toBe(2000)
+      expect(appStore.educationCreditPhaseoutRatio).toBe(1.0)
+      expect(appStore.lifetimeLearningCredit).toBe(2000)
+      expect(appStore.nonRefundableCredits).toBe(2000)
     })
   })
 })

@@ -53,6 +53,21 @@ const CalculatedValues = observer(() => {
           </div>
         </div>
 
+        {appStore.nonRefundableCredits > 0 && (
+          <div style={{ marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>
+            <strong>Nonrefundable Tax Credits</strong>
+            <div style={{ fontSize: '0.9em', color: '#555', marginTop: '4px' }}>
+              {appStore.lifetimeLearningCredit > 0 && (
+                <div>Lifetime Learning (Form 8863): <NumericFormat value={appStore.lifetimeLearningCredit} displayType={'text'} thousandSeparator={true} prefix={'$'} /></div>
+              )}
+              {appStore.currentUserInputStore.foreignTaxCredit > 0 && (
+                <div>Foreign Tax Credit: <NumericFormat value={appStore.currentUserInputStore.foreignTaxCredit} displayType={'text'} thousandSeparator={true} prefix={'$'} /></div>
+              )}
+              <div style={{ fontWeight: 'bold', marginTop: '2px' }}>Total Credits Applied: <NumericFormat value={appStore.nonRefundableCredits} displayType={'text'} thousandSeparator={true} prefix={'$'} /></div>
+            </div>
+          </div>
+        )}
+
         {appStore.selfEmploymentTax > 0 && (
           <div style={{ marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>
             <strong>Inc. Self-Employment Tax</strong>

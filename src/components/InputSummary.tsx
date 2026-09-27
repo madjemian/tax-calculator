@@ -91,6 +91,15 @@ const InputSummary = observer(() => {
             <NumericFormat value={Math.round(userInputStore.totalDeductions)} displayType={'text'} thousandSeparator={true} prefix={'$'} />
           </div>
         </div>
+
+        {userInputStore.qualifiedEducationExpenses > 0 && (
+          <div style={{ marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>
+            <strong>Education Expenses (Tuition)</strong>
+            <div>
+              <NumericFormat value={Math.round(userInputStore.qualifiedEducationExpenses)} displayType={'text'} thousandSeparator={true} prefix={'$'} />
+            </div>
+          </div>
+        )}
         
         <div style={{ marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>
           <strong>Taxes Paid</strong>

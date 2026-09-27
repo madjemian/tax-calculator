@@ -28,6 +28,7 @@ const makeEmptyStore = (): UserInputStore => {
     taxPaidQ4: 0,
     optionExerciseWithholding: 0,
     foreignTaxCredit: 0,
+    qualifiedEducationExpenses: 0,
   };
   return new UserInputStore(data);
 };
@@ -63,6 +64,16 @@ describe('AppStore', () => {
     it('should include SE tax for self-employed income', () => {
       inputStore.addBusinessIncome('Consulting', 50000, 0);
       expect(appStore.tax).toBeGreaterThan(0);
+    });
+
+    it('should reduce tax by Lifetime Learning Credit', () => {
+      inputStore.addW2Income('Test', 100000); // tax would be 7640
+      inputStore.setQualifiedEducationExpenses(10000); // $2000 credit
+      expect(appStore.tentativeLifetimeLearningCredit).toBe(2000);
+      expect(appStore.educationCreditPhaseoutRatio).toBe(1.0);
+      expect(appStore.lifetimeLearningCredit).toBe(2000);
+      expect(appStore.nonRefundableCredits).toBe(2000);
+      expect(appStore.tax).toBe(5640);
     });
   });
 

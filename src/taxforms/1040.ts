@@ -5,9 +5,10 @@ import { ScheduleD, type CapitalGainsProvider } from './ScheduleD'
 import { Schedule2, type CalculationProvider } from './Schedule2'
 import { Schedule3, type CreditProvider } from './Schedule3'
 import { TaxForm } from './TaxForm'
+import { Form8863, type EducationCreditProvider } from './8863'
 import { QualifiedDividendsAndCapitalGainsWorksheet, type QualifiedDividendsAndCapitalGainsProvider } from './QualifiedDividendsAndCapitalGainsWorksheet'
 import { Logger } from '../utils/Logger'
-import { CONFIG_2026, type TaxYearConfig, type TaxBracket } from '../config/taxYears'
+import { CONFIG_2026, type TaxYearConfig, type TaxBracket, type EducationCreditConfig } from '../config/taxYears'
 
 // magic numbers for tax year 2026 (kept for backwards compatibility)
 export const STANDARD_DEDUCTION = CONFIG_2026.federal.standardDeduction
@@ -24,6 +25,7 @@ export class Form1040 extends TaxForm
   CapitalGainsProvider,
   DeductionProvider,
   CreditProvider,
+  EducationCreditProvider,
   QualifiedDividendsAndCapitalGainsProvider {
   // This class will represent the 1040 tax form
 
@@ -35,6 +37,7 @@ export class Form1040 extends TaxForm
   private schedule3: Schedule3
   private scheduleA: ScheduleA
   private scheduleD: ScheduleD
+  private form8863: Form8863
 
   constructor(store: UserInputStore, config: TaxYearConfig = CONFIG_2026) {
     super()
@@ -45,6 +48,7 @@ export class Form1040 extends TaxForm
     this.schedule3 = new Schedule3(this)
     this.scheduleA = new ScheduleA(this)
     this.scheduleD = new ScheduleD(this)
+    this.form8863 = new Form8863(this)
 
     this.calculations = {
       line1a: () => this.store.totalW2Income - this.store.totalDeductions, // W2 box 1
@@ -70,7 +74,7 @@ export class Form1040 extends TaxForm
       line19: () => 0, // child tax credit
       line20: () => this.schedule3.nonRefundableCredits, // Non-refundable credits from Schedule 3
       line21: () => this.calculations.line19() + this.calculations.line20(), // Total credits
-      line22: () => this.calculations.line18() - this.calculations.line21(), // Total tax after credits
+      line22: () => Math.max(this.calculations.line18() - this.calculations.line21(), 0), // Total tax after credits
       line23: () => this.schedule2.otherTaxes, // Other Taxes from Schedule 2
       line24: () => this.calculations.line22() + this.calculations.line23(), // Total Tax
       line25a: () => this.store.totalWithholding, // Total withholding from W2
@@ -119,6 +123,22 @@ export class Form1040 extends TaxForm
   get owed(): number {
     // if negative, return 0
     return Math.max(this.calculations.line37(), 0)
+  }
+
+  get nonRefundableCredits(): number {
+    return this.schedule3.nonRefundableCredits
+  }
+
+  get lifetimeLearningCredit(): number {
+    return this.form8863.lifetimeLearningCredit()
+  }
+
+  get tentativeLifetimeLearningCredit(): number {
+    return this.form8863.tentativeCredit()
+  }
+
+  get educationCreditPhaseoutRatio(): number {
+    return this.form8863.phaseoutRatio()
   }
 
   // CalculationProvider implementation
@@ -183,6 +203,27 @@ export class Form1040 extends TaxForm
   // CreditProvider implementation
   getForeignTaxCredit(): number {
     return this.store.foreignTaxCredit
+  }
+
+  getEducationCredit(): number {
+    return this.form8863.lifetimeLearningCredit()
+  }
+
+  // EducationCreditProvider implementation
+  getQualifiedEducationExpenses(): number {
+    return this.store.qualifiedEducationExpenses
+  }
+
+  getTaxBeforeCredits(): number {
+    return this.calculations.line18()
+  }
+
+  getOtherNonRefundableCredits(): number {
+    return this.schedule3.foreignTaxCredit
+  }
+
+  getEducationCreditConfig(): EducationCreditConfig {
+    return this.config.federal.educationCredit
   }
 
   // Additional Medicare & NIIT provider implementations

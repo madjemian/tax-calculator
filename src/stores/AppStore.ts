@@ -109,6 +109,22 @@ export class AppStore {
     return Math.round(this.form1040.getDeduction())
   }
 
+  get nonRefundableCredits(): number {
+    return Math.round(this.form1040.nonRefundableCredits)
+  }
+
+  get lifetimeLearningCredit(): number {
+    return Math.round(this.form1040.lifetimeLearningCredit)
+  }
+
+  get tentativeLifetimeLearningCredit(): number {
+    return Math.round(this.form1040.tentativeLifetimeLearningCredit)
+  }
+
+  get educationCreditPhaseoutRatio(): number {
+    return this.form1040.educationCreditPhaseoutRatio
+  }
+
   get caPreTaxDeductions(): number {
     return Math.round(this.userInputStore.totalCAPreTaxDeductions)
   }

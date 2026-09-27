@@ -16,7 +16,7 @@ const TabbedUserInputs = observer(() => {
     <Tabs id="user-input-tabs" key={appStore.selectedYear} defaultSelectedTabId="work-income">
       <Tab id="work-income" title={<strong>Work Income</strong>} panel={<WorkIncomeTab store={userInputStore} />} />
       <Tab id="investment-income" title={<strong>Investment Income</strong>} panel={<InvestmentIncomeTab store={userInputStore} />} />
-      <Tab id="deductions" title={<strong>Income Deductions</strong>} panel={<DeductionsTab store={userInputStore} />} />
+      <Tab id="deductions" title={<strong>Deductions & Credits</strong>} panel={<DeductionsTab store={userInputStore} />} />
       <Tab id="taxes-paid" title={<strong>Taxes Paid</strong>} panel={<TaxesPaidTab store={userInputStore} />} />
       <Tab id="estimated-payments" title={<strong>Estimated Payments</strong>} panel={<EstimatedPaymentsTab store={userInputStore} />} />
     </Tabs>

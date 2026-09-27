@@ -268,6 +268,36 @@ describe('Form1040', () => {
       store.foreignTaxCredit = 500;
       expect(form.tax).toBe(7140);
     });
+
+    it('should reduce tax by Lifetime Learning Credit (Form 8863)', () => {
+      store.addW2Income('Test', 100000); // AGI = 100000 (< 160k phaseout start), tax would be 7640
+      store.qualifiedEducationExpenses = 10000; // 20% of 10000 = 2000
+      expect(form.lifetimeLearningCredit).toBe(2000);
+      expect(form.nonRefundableCredits).toBe(2000);
+      expect(form.tax).toBe(5640);
+    });
+
+    it('should combine foreign tax credit and education credit', () => {
+      store.addW2Income('Test', 100000);
+      store.foreignTaxCredit = 500;
+      store.qualifiedEducationExpenses = 10000;
+      expect(form.nonRefundableCredits).toBe(2500);
+      expect(form.tax).toBe(5140);
+    });
+
+    it('should phase out Lifetime Learning Credit when income exceeds threshold', () => {
+      store.addW2Income('High Earner', 250000); // AGI = 250000 (> 180k phaseout end)
+      store.qualifiedEducationExpenses = 10000;
+      expect(form.educationCreditPhaseoutRatio).toBe(0);
+      expect(form.lifetimeLearningCredit).toBe(0);
+    });
+
+    it('should partially phase out Lifetime Learning Credit between 160k and 180k', () => {
+      store.addW2Income('Mid Earner', 170000); // AGI = 170000 -> 50% ratio
+      store.qualifiedEducationExpenses = 10000;
+      expect(form.educationCreditPhaseoutRatio).toBe(0.5);
+      expect(form.lifetimeLearningCredit).toBe(1000);
+    });
   });
 
   describe('Schedule A deduction', () => {

@@ -115,6 +115,7 @@ export class BackupService {
       taxPaidQ4: 0,
       optionExerciseWithholding: 0,
       foreignTaxCredit: 0,
+      qualifiedEducationExpenses: 0,
     }
 
     // Copy over existing data, using defaults for missing fields
@@ -191,7 +192,7 @@ export class BackupService {
     const numericFields = [
       'hsaContribution', '_401kContribution', '_403bContribution', 'propertyTaxes',
       'withholding1', 'withholding2', 'taxPaidQ1', 'taxPaidQ2', 'taxPaidQ3', 'taxPaidQ4',
-      'optionExerciseWithholding', 'foreignTaxCredit'
+      'optionExerciseWithholding', 'foreignTaxCredit', 'qualifiedEducationExpenses'
     ]
 
     for (const field of numericFields) {

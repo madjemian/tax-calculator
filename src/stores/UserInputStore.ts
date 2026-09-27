@@ -25,6 +25,7 @@ export type UserInputData = {
   taxPaidQ4: number
   optionExerciseWithholding: number
   foreignTaxCredit: number
+  qualifiedEducationExpenses?: number
   taxYear?: string
 }
 
@@ -74,6 +75,7 @@ export class UserInputStore implements UserInputData {
   taxPaidQ4: number = 0
   optionExerciseWithholding: number = 0
   foreignTaxCredit: number = 0
+  qualifiedEducationExpenses: number = 0
 
   constructor(initialData?: UserInputData, taxYear: string = '2026') {
     // Initialize any necessary state or properties here
@@ -115,6 +117,7 @@ export class UserInputStore implements UserInputData {
       taxPaidQ4: this.taxPaidQ4,
       optionExerciseWithholding: this.optionExerciseWithholding,
       foreignTaxCredit: this.foreignTaxCredit,
+      qualifiedEducationExpenses: this.qualifiedEducationExpenses,
     }
   }
 
@@ -150,6 +153,7 @@ export class UserInputStore implements UserInputData {
       this.taxPaidQ4 = data.taxPaidQ4
       this.optionExerciseWithholding = data.optionExerciseWithholding
       this.foreignTaxCredit = data.foreignTaxCredit
+      this.qualifiedEducationExpenses = data.qualifiedEducationExpenses ?? 0
     }
   }
 
@@ -267,6 +271,9 @@ export class UserInputStore implements UserInputData {
   }
   setForeignTaxCredit(value: number) {
     this.foreignTaxCredit = value
+  }
+  setQualifiedEducationExpenses(value: number) {
+    this.qualifiedEducationExpenses = value
   }
 
   // Helper method to sum quarterly data
@@ -484,6 +491,7 @@ export class UserInputStore implements UserInputData {
     this._401kContribution = priorStore._401kContribution
     this._403bContribution = priorStore._403bContribution
     this.propertyTaxes = priorStore.propertyTaxes
+    this.qualifiedEducationExpenses = priorStore.qualifiedEducationExpenses
 
     // Taxes paid reset to 0 for new year
     this.withholding1 = 0
