@@ -4,6 +4,9 @@ export type W2Income = {
   income: number
   withholding: number
   daysInCA?: number // Days worked in California (out of 365)
+  isQuarterly?: boolean
+  incomeQuarterly?: QuarterlyData
+  withholdingQuarterly?: QuarterlyData
 }
 
 export type BusinessIncome = {
@@ -11,6 +14,9 @@ export type BusinessIncome = {
   name: string
   income: number
   expenses: number
+  isQuarterly?: boolean
+  incomeQuarterly?: QuarterlyData
+  expensesQuarterly?: QuarterlyData
 }
 
 export type OptionExercise = {

@@ -40,15 +40,6 @@ export class UserInputStore implements UserInputData {
   businessIncome: BusinessIncome[] = []
   optionExercises: OptionExercise[] = []
   rothConversions: RothConversion[] = []
-  
-  // W2 income quarterly distribution (for Schedule AI)
-  w2IncomeQuarterly: QuarterlyData = { q1: 0, q2: 0, q3: 0, q4: 0 }
-
-  // Business profit quarterly distribution (for Schedule AI)
-  businessProfitQuarterly: QuarterlyData = { q1: 0, q2: 0, q3: 0, q4: 0 }
-  
-  // Withholding quarterly distribution (for Schedule AI)
-  withholdingQuarterly: QuarterlyData = { q1: 0, q2: 0, q3: 0, q4: 0 }
 
   // Investment income fields (quarterly)
   investmentIncome: InvestmentIncome = {
@@ -126,13 +117,72 @@ export class UserInputStore implements UserInputData {
       if (data.taxYear) {
         this.taxYear = data.taxYear
       }
-      this.w2Income = data.w2Income || []
-      this.businessIncome = data.businessIncome || []
+      this.w2Income = (data.w2Income || []).map(w2 => {
+        const item: W2Income = {
+          ...w2,
+          income: w2.income ?? 0,
+          withholding: w2.withholding ?? 0,
+        }
+        if (item.incomeQuarterly) {
+          item.incomeQuarterly = {
+            q1: item.incomeQuarterly.q1 || 0,
+            q2: item.incomeQuarterly.q2 || 0,
+            q3: item.incomeQuarterly.q3 || 0,
+            q4: item.incomeQuarterly.q4 || 0,
+          }
+        }
+        if (item.withholdingQuarterly) {
+          item.withholdingQuarterly = {
+            q1: item.withholdingQuarterly.q1 || 0,
+            q2: item.withholdingQuarterly.q2 || 0,
+            q3: item.withholdingQuarterly.q3 || 0,
+            q4: item.withholdingQuarterly.q4 || 0,
+          }
+        }
+        if (item.isQuarterly) {
+          if (item.incomeQuarterly) {
+            item.income = this.sumQuarterly(item.incomeQuarterly)
+          }
+          if (item.withholdingQuarterly) {
+            item.withholding = this.sumQuarterly(item.withholdingQuarterly)
+          }
+        }
+        return item
+      })
+      this.businessIncome = (data.businessIncome || []).map(b => {
+        const item: BusinessIncome = {
+          ...b,
+          income: b.income ?? 0,
+          expenses: b.expenses ?? 0,
+        }
+        if (item.incomeQuarterly) {
+          item.incomeQuarterly = {
+            q1: item.incomeQuarterly.q1 || 0,
+            q2: item.incomeQuarterly.q2 || 0,
+            q3: item.incomeQuarterly.q3 || 0,
+            q4: item.incomeQuarterly.q4 || 0,
+          }
+        }
+        if (item.expensesQuarterly) {
+          item.expensesQuarterly = {
+            q1: item.expensesQuarterly.q1 || 0,
+            q2: item.expensesQuarterly.q2 || 0,
+            q3: item.expensesQuarterly.q3 || 0,
+            q4: item.expensesQuarterly.q4 || 0,
+          }
+        }
+        if (item.isQuarterly) {
+          if (item.incomeQuarterly) {
+            item.income = this.sumQuarterly(item.incomeQuarterly)
+          }
+          if (item.expensesQuarterly) {
+            item.expenses = this.sumQuarterly(item.expensesQuarterly)
+          }
+        }
+        return item
+      })
       this.optionExercises = data.optionExercises || []
       this.rothConversions = data.rothConversions || []
-      this.w2IncomeQuarterly = data.w2IncomeQuarterly || { q1: 0, q2: 0, q3: 0, q4: 0 }
-      this.businessProfitQuarterly = data.businessProfitQuarterly || { q1: 0, q2: 0, q3: 0, q4: 0 }
-      this.withholdingQuarterly = data.withholdingQuarterly || { q1: 0, q2: 0, q3: 0, q4: 0 }
       this.investmentIncome = {
         taxFreeInterest: data.investmentIncome?.taxFreeInterest || { q1: 0, q2: 0, q3: 0, q4: 0 },
         taxableInterest: data.investmentIncome?.taxableInterest || { q1: 0, q2: 0, q3: 0, q4: 0 },
@@ -167,6 +217,55 @@ export class UserInputStore implements UserInputData {
     const w2 = this.w2Income.find(w => w.id === id)
     if (w2) {
       Object.assign(w2, updates)
+      if (!w2.isQuarterly) {
+        if (updates.income !== undefined && updates.incomeQuarterly === undefined) {
+          w2.incomeQuarterly = undefined
+        }
+        if (updates.withholding !== undefined && updates.withholdingQuarterly === undefined) {
+          w2.withholdingQuarterly = undefined
+        }
+      }
+    }
+  }
+
+  toggleW2Quarterly(id: string, isQuarterly?: boolean) {
+    const w2 = this.w2Income.find(w => w.id === id)
+    if (!w2) return
+    const nextMode = isQuarterly !== undefined ? isQuarterly : !w2.isQuarterly
+    if (nextMode) {
+      if (!w2.incomeQuarterly || Math.abs(this.sumQuarterly(w2.incomeQuarterly) - w2.income) > 0.01) {
+        const q = (w2.income || 0) / 4
+        w2.incomeQuarterly = { q1: q, q2: q, q3: q, q4: q }
+      }
+      if (!w2.withholdingQuarterly || Math.abs(this.sumQuarterly(w2.withholdingQuarterly) - w2.withholding) > 0.01) {
+        const q = (w2.withholding || 0) / 4
+        w2.withholdingQuarterly = { q1: q, q2: q, q3: q, q4: q }
+      }
+      w2.income = this.sumQuarterly(w2.incomeQuarterly)
+      w2.withholding = this.sumQuarterly(w2.withholdingQuarterly)
+    } else {
+      if (w2.incomeQuarterly) {
+        w2.income = this.sumQuarterly(w2.incomeQuarterly)
+      }
+      if (w2.withholdingQuarterly) {
+        w2.withholding = this.sumQuarterly(w2.withholdingQuarterly)
+      }
+    }
+    w2.isQuarterly = nextMode
+  }
+
+  updateW2Quarterly(id: string, field: 'incomeQuarterly' | 'withholdingQuarterly', quarter: keyof QuarterlyData, value: number) {
+    const w2 = this.w2Income.find(w => w.id === id)
+    if (!w2) return
+    if (!w2[field]) {
+      const base = field === 'incomeQuarterly' ? (w2.income || 0) / 4 : (w2.withholding || 0) / 4
+      w2[field] = { q1: base, q2: base, q3: base, q4: base }
+    }
+    w2[field]![quarter] = value
+    if (field === 'incomeQuarterly') {
+      w2.income = this.sumQuarterly(w2.incomeQuarterly!)
+    } else {
+      w2.withholding = this.sumQuarterly(w2.withholdingQuarterly!)
     }
   }
 
@@ -183,6 +282,55 @@ export class UserInputStore implements UserInputData {
     const business = this.businessIncome.find(b => b.id === id)
     if (business) {
       Object.assign(business, updates)
+      if (!business.isQuarterly) {
+        if (updates.income !== undefined && updates.incomeQuarterly === undefined) {
+          business.incomeQuarterly = undefined
+        }
+        if (updates.expenses !== undefined && updates.expensesQuarterly === undefined) {
+          business.expensesQuarterly = undefined
+        }
+      }
+    }
+  }
+
+  toggleBusinessQuarterly(id: string, isQuarterly?: boolean) {
+    const business = this.businessIncome.find(b => b.id === id)
+    if (!business) return
+    const nextMode = isQuarterly !== undefined ? isQuarterly : !business.isQuarterly
+    if (nextMode) {
+      if (!business.incomeQuarterly || Math.abs(this.sumQuarterly(business.incomeQuarterly) - business.income) > 0.01) {
+        const q = (business.income || 0) / 4
+        business.incomeQuarterly = { q1: q, q2: q, q3: q, q4: q }
+      }
+      if (!business.expensesQuarterly || Math.abs(this.sumQuarterly(business.expensesQuarterly) - business.expenses) > 0.01) {
+        const q = (business.expenses || 0) / 4
+        business.expensesQuarterly = { q1: q, q2: q, q3: q, q4: q }
+      }
+      business.income = this.sumQuarterly(business.incomeQuarterly)
+      business.expenses = this.sumQuarterly(business.expensesQuarterly)
+    } else {
+      if (business.incomeQuarterly) {
+        business.income = this.sumQuarterly(business.incomeQuarterly)
+      }
+      if (business.expensesQuarterly) {
+        business.expenses = this.sumQuarterly(business.expensesQuarterly)
+      }
+    }
+    business.isQuarterly = nextMode
+  }
+
+  updateBusinessQuarterly(id: string, field: 'incomeQuarterly' | 'expensesQuarterly', quarter: keyof QuarterlyData, value: number) {
+    const business = this.businessIncome.find(b => b.id === id)
+    if (!business) return
+    if (!business[field]) {
+      const base = field === 'incomeQuarterly' ? (business.income || 0) / 4 : (business.expenses || 0) / 4
+      business[field] = { q1: base, q2: base, q3: base, q4: base }
+    }
+    business[field]![quarter] = value
+    if (field === 'incomeQuarterly') {
+      business.income = this.sumQuarterly(business.incomeQuarterly!)
+    } else {
+      business.expenses = this.sumQuarterly(business.expensesQuarterly!)
     }
   }
 
@@ -223,15 +371,36 @@ export class UserInputStore implements UserInputData {
   }
 
   updateW2IncomeQuarterly(quarter: keyof QuarterlyData, value: number) {
-    this.w2IncomeQuarterly[quarter] = value
+    if (this.w2Income.length === 0) {
+      this.addW2Income('New W2', 0)
+    }
+    const w2 = this.w2Income[0]
+    if (!w2.isQuarterly) {
+      this.toggleW2Quarterly(w2.id, true)
+    }
+    this.updateW2Quarterly(w2.id, 'incomeQuarterly', quarter, value)
   }
 
   updateBusinessProfitQuarterly(quarter: keyof QuarterlyData, value: number) {
-    this.businessProfitQuarterly[quarter] = value
+    if (this.businessIncome.length === 0) {
+      this.addBusinessIncome('New 1099', 0, 0)
+    }
+    const b = this.businessIncome[0]
+    if (!b.isQuarterly) {
+      this.toggleBusinessQuarterly(b.id, true)
+    }
+    this.updateBusinessQuarterly(b.id, 'incomeQuarterly', quarter, value)
   }
 
   updateWithholdingQuarterly(quarter: keyof QuarterlyData, value: number) {
-    this.withholdingQuarterly[quarter] = value
+    if (this.w2Income.length === 0) {
+      this.addW2Income('New W2', 0)
+    }
+    const w2 = this.w2Income[0]
+    if (!w2.isQuarterly) {
+      this.toggleW2Quarterly(w2.id, true)
+    }
+    this.updateW2Quarterly(w2.id, 'withholdingQuarterly', quarter, value)
   }
 
   updateInvestmentIncome(category: keyof InvestmentIncome, quarter: keyof QuarterlyData, value: number) {
@@ -279,6 +448,161 @@ export class UserInputStore implements UserInputData {
   // Helper method to sum quarterly data
   private sumQuarterly(data: QuarterlyData): number {
     return (data?.q1 ?? 0) + (data?.q2 ?? 0) + (data?.q3 ?? 0) + (data?.q4 ?? 0)
+  }
+
+  private getQuarterFromDate(dateStr: string): keyof QuarterlyData | null {
+    if (!dateStr) return null
+    const parts = dateStr.split('-')
+    if (parts.length < 2) return null
+    const month = parseInt(parts[1], 10)
+    if (isNaN(month) || month < 1 || month > 12) return null
+    if (month <= 3) return 'q1'
+    if (month <= 6) return 'q2'
+    if (month <= 9) return 'q3'
+    return 'q4'
+  }
+
+  // Computed quarterly distributions for Schedule AI / Estimated Payments
+  get w2IncomeQuarterly(): QuarterlyData {
+    return this.w2Income.reduce(
+      (acc, w2) => {
+        if (w2.isQuarterly && w2.incomeQuarterly) {
+          acc.q1 += w2.incomeQuarterly.q1 || 0
+          acc.q2 += w2.incomeQuarterly.q2 || 0
+          acc.q3 += w2.incomeQuarterly.q3 || 0
+          acc.q4 += w2.incomeQuarterly.q4 || 0
+        } else {
+          const perQuarter = (w2.income || 0) / 4
+          acc.q1 += perQuarter
+          acc.q2 += perQuarter
+          acc.q3 += perQuarter
+          acc.q4 += perQuarter
+        }
+        return acc
+      },
+      { q1: 0, q2: 0, q3: 0, q4: 0 }
+    )
+  }
+
+  get businessIncomeQuarterly(): QuarterlyData {
+    return this.businessIncome.reduce(
+      (acc, b) => {
+        if (b.isQuarterly && b.incomeQuarterly) {
+          acc.q1 += b.incomeQuarterly.q1 || 0
+          acc.q2 += b.incomeQuarterly.q2 || 0
+          acc.q3 += b.incomeQuarterly.q3 || 0
+          acc.q4 += b.incomeQuarterly.q4 || 0
+        } else {
+          const perQuarter = (b.income || 0) / 4
+          acc.q1 += perQuarter
+          acc.q2 += perQuarter
+          acc.q3 += perQuarter
+          acc.q4 += perQuarter
+        }
+        return acc
+      },
+      { q1: 0, q2: 0, q3: 0, q4: 0 }
+    )
+  }
+
+  get businessExpensesQuarterly(): QuarterlyData {
+    return this.businessIncome.reduce(
+      (acc, b) => {
+        if (b.isQuarterly && b.expensesQuarterly) {
+          acc.q1 += b.expensesQuarterly.q1 || 0
+          acc.q2 += b.expensesQuarterly.q2 || 0
+          acc.q3 += b.expensesQuarterly.q3 || 0
+          acc.q4 += b.expensesQuarterly.q4 || 0
+        } else {
+          const perQuarter = (b.expenses || 0) / 4
+          acc.q1 += perQuarter
+          acc.q2 += perQuarter
+          acc.q3 += perQuarter
+          acc.q4 += perQuarter
+        }
+        return acc
+      },
+      { q1: 0, q2: 0, q3: 0, q4: 0 }
+    )
+  }
+
+  get businessProfitQuarterly(): QuarterlyData {
+    return this.businessIncome.reduce(
+      (acc, b) => {
+        if (b.isQuarterly && (b.incomeQuarterly || b.expensesQuarterly)) {
+          const inc = b.incomeQuarterly || { q1: 0, q2: 0, q3: 0, q4: 0 }
+          const exp = b.expensesQuarterly || { q1: 0, q2: 0, q3: 0, q4: 0 }
+          acc.q1 += (inc.q1 || 0) - (exp.q1 || 0)
+          acc.q2 += (inc.q2 || 0) - (exp.q2 || 0)
+          acc.q3 += (inc.q3 || 0) - (exp.q3 || 0)
+          acc.q4 += (inc.q4 || 0) - (exp.q4 || 0)
+        } else {
+          const netProfit = (b.income || 0) - (b.expenses || 0)
+          const perQuarter = netProfit / 4
+          acc.q1 += perQuarter
+          acc.q2 += perQuarter
+          acc.q3 += perQuarter
+          acc.q4 += perQuarter
+        }
+        return acc
+      },
+      { q1: 0, q2: 0, q3: 0, q4: 0 }
+    )
+  }
+
+  get w2WithholdingQuarterly(): QuarterlyData {
+    return this.w2Income.reduce(
+      (acc, w2) => {
+        if (w2.isQuarterly && w2.withholdingQuarterly) {
+          acc.q1 += w2.withholdingQuarterly.q1 || 0
+          acc.q2 += w2.withholdingQuarterly.q2 || 0
+          acc.q3 += w2.withholdingQuarterly.q3 || 0
+          acc.q4 += w2.withholdingQuarterly.q4 || 0
+        } else {
+          const perQuarter = (w2.withholding || 0) / 4
+          acc.q1 += perQuarter
+          acc.q2 += perQuarter
+          acc.q3 += perQuarter
+          acc.q4 += perQuarter
+        }
+        return acc
+      },
+      { q1: 0, q2: 0, q3: 0, q4: 0 }
+    )
+  }
+
+  get withholdingQuarterly(): QuarterlyData {
+    const result = { ...this.w2WithholdingQuarterly }
+
+    for (const opt of this.optionExercises) {
+      const wh = opt.withholding || 0
+      if (wh === 0) continue
+      const q = this.getQuarterFromDate(opt.date)
+      if (q) {
+        result[q] += wh
+      } else {
+        result.q1 += wh / 4
+        result.q2 += wh / 4
+        result.q3 += wh / 4
+        result.q4 += wh / 4
+      }
+    }
+
+    for (const conv of this.rothConversions) {
+      const wh = conv.withholding || 0
+      if (wh === 0) continue
+      const q = this.getQuarterFromDate(conv.date)
+      if (q) {
+        result[q] += wh
+      } else {
+        result.q1 += wh / 4
+        result.q2 += wh / 4
+        result.q3 += wh / 4
+        result.q4 += wh / 4
+      }
+    }
+
+    return result
   }
 
   // Computed properties for derived values
@@ -460,22 +784,24 @@ export class UserInputStore implements UserInputData {
       name: w.name,
       income: 0,
       withholding: 0,
-      daysInCA: w.daysInCA
+      daysInCA: w.daysInCA,
+      isQuarterly: w.isQuarterly,
+      incomeQuarterly: w.isQuarterly ? { q1: 0, q2: 0, q3: 0, q4: 0 } : undefined,
+      withholdingQuarterly: w.isQuarterly ? { q1: 0, q2: 0, q3: 0, q4: 0 } : undefined,
     }))
 
     this.businessIncome = priorStore.businessIncome.map(b => ({
       id: uuidv4(),
       name: b.name,
       income: 0,
-      expenses: 0
+      expenses: 0,
+      isQuarterly: b.isQuarterly,
+      incomeQuarterly: b.isQuarterly ? { q1: 0, q2: 0, q3: 0, q4: 0 } : undefined,
+      expensesQuarterly: b.isQuarterly ? { q1: 0, q2: 0, q3: 0, q4: 0 } : undefined,
     }))
 
     this.optionExercises = []
     this.rothConversions = []
-
-    this.w2IncomeQuarterly = { q1: 0, q2: 0, q3: 0, q4: 0 }
-    this.businessProfitQuarterly = { q1: 0, q2: 0, q3: 0, q4: 0 }
-    this.withholdingQuarterly = { q1: 0, q2: 0, q3: 0, q4: 0 }
 
     this.investmentIncome = {
       taxFreeInterest: { q1: 0, q2: 0, q3: 0, q4: 0 },

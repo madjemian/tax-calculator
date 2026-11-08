@@ -283,6 +283,97 @@ describe('UserInputStore', () => {
       expect(store.investmentIncome.taxableInterest.q1).toBe(500);
       expect(store.investmentIncome.taxableInterest.q2).toBe(300);
     });
+
+    it('should automatically split annual W2 income and withholding evenly across quarters', () => {
+      store.addW2Income('Matt', 120000, 20000, 45);
+      expect(store.w2Income[0].isQuarterly).toBeFalsy();
+      expect(store.w2IncomeQuarterly).toEqual({ q1: 30000, q2: 30000, q3: 30000, q4: 30000 });
+      expect(store.withholdingQuarterly).toEqual({ q1: 5000, q2: 5000, q3: 5000, q4: 5000 });
+    });
+
+    it('should pre-fill quarterly W2 values evenly when toggling from Annual to Quarterly and sync sums', () => {
+      store.addW2Income('Matt', 100000, 16000, 30);
+      const id = store.w2Income[0].id;
+
+      store.toggleW2Quarterly(id, true);
+      expect(store.w2Income[0].isQuarterly).toBe(true);
+      expect(store.w2Income[0].incomeQuarterly).toEqual({ q1: 25000, q2: 25000, q3: 25000, q4: 25000 });
+      expect(store.w2Income[0].withholdingQuarterly).toEqual({ q1: 4000, q2: 4000, q3: 4000, q4: 4000 });
+      expect(store.w2Income[0].daysInCA).toBe(30);
+
+      // Update Q1 income and Q4 withholding
+      store.updateW2Quarterly(id, 'incomeQuarterly', 'q1', 40000);
+      store.updateW2Quarterly(id, 'withholdingQuarterly', 'q4', 6000);
+
+      expect(store.w2Income[0].income).toBe(115000);
+      expect(store.w2Income[0].withholding).toBe(18000);
+      expect(store.totalW2Income).toBe(115000);
+      expect(store.totalW2Withholding).toBe(18000);
+      expect(store.w2IncomeQuarterly).toEqual({ q1: 40000, q2: 25000, q3: 25000, q4: 25000 });
+      expect(store.withholdingQuarterly).toEqual({ q1: 4000, q2: 4000, q3: 4000, q4: 6000 });
+
+      // Toggle back to Annual: retains updated annual total
+      store.toggleW2Quarterly(id, false);
+      expect(store.w2Income[0].isQuarterly).toBe(false);
+      expect(store.w2Income[0].income).toBe(115000);
+      expect(store.w2Income[0].withholding).toBe(18000);
+    });
+
+    it('should combine one Annual W2 and one Quarterly W2 in quarterly totals', () => {
+      store.addW2Income('Matt (Annual)', 80000, 12000); // 20k/qtr income, 3k/qtr withholding
+      store.addW2Income('Megan (Quarterly)', 0, 0);
+      const meganId = store.w2Income[1].id;
+      store.toggleW2Quarterly(meganId, true);
+      store.updateW2Quarterly(meganId, 'incomeQuarterly', 'q1', 10000);
+      store.updateW2Quarterly(meganId, 'incomeQuarterly', 'q2', 15000);
+      store.updateW2Quarterly(meganId, 'incomeQuarterly', 'q3', 20000);
+      store.updateW2Quarterly(meganId, 'incomeQuarterly', 'q4', 25000);
+
+      expect(store.w2IncomeQuarterly).toEqual({
+        q1: 30000,
+        q2: 35000,
+        q3: 40000,
+        q4: 45000,
+      });
+      expect(store.totalW2Income).toBe(150000);
+    });
+
+    it('should toggle Business Income between Annual and Quarterly and flow net profit to businessProfitQuarterly', () => {
+      store.addBusinessIncome('Consulting', 60000, 12000);
+      const id = store.businessIncome[0].id;
+
+      // In Annual mode: net profit 48000 -> 12000/qtr
+      expect(store.businessProfitQuarterly).toEqual({ q1: 12000, q2: 12000, q3: 12000, q4: 12000 });
+
+      // Switch to Quarterly mode
+      store.toggleBusinessQuarterly(id, true);
+      expect(store.businessIncome[0].isQuarterly).toBe(true);
+      expect(store.businessIncome[0].incomeQuarterly).toEqual({ q1: 15000, q2: 15000, q3: 15000, q4: 15000 });
+      expect(store.businessIncome[0].expensesQuarterly).toEqual({ q1: 3000, q2: 3000, q3: 3000, q4: 3000 });
+
+      // Update Q1 income to 25000 and Q1 expenses to 5000 (Q1 net profit = 20000)
+      store.updateBusinessQuarterly(id, 'incomeQuarterly', 'q1', 25000);
+      store.updateBusinessQuarterly(id, 'expensesQuarterly', 'q1', 5000);
+
+      expect(store.businessIncome[0].income).toBe(70000);
+      expect(store.businessIncome[0].expenses).toBe(14000);
+      expect(store.totalBusinessProfit).toBe(56000);
+      expect(store.businessProfitQuarterly).toEqual({ q1: 20000, q2: 12000, q3: 12000, q4: 12000 });
+    });
+
+    it('should include Option Exercise and Roth Conversion withholding in withholdingQuarterly by date', () => {
+      store.addW2Income('Job', 80000, 8000); // 2000/qtr withholding
+      store.addOptionExercise('2026-02-15', 50000, 10000); // Q1
+      store.addRothConversion('Fidelity', 30000, '2026-08-10', 5000); // Q3
+
+      expect(store.withholdingQuarterly).toEqual({
+        q1: 12000,
+        q2: 2000,
+        q3: 7000,
+        q4: 2000,
+      });
+      expect(store.totalWithholding).toBe(23000);
+    });
   });
 
   describe('setter methods', () => {
