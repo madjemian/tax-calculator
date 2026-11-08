@@ -10,8 +10,8 @@ export interface ScheduleSEProvider {
 export class ScheduleSE extends TaxForm {
   private provider: ScheduleSEProvider
   
-  // Social Security wage base for 2026 (estimated)
-  public static readonly SS_WAGE_BASE = 181800
+  // Social Security wage base for 2026
+  public static readonly SS_WAGE_BASE = 184500
 
   constructor(provider: ScheduleSEProvider) {
     super()

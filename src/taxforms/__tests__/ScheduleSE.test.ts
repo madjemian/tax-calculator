@@ -26,12 +26,12 @@ describe('ScheduleSE', () => {
   })
 
   test('calculates SE tax correctly when SS cap is reached', () => {
-    // W2 = 181800 (SS Cap)
+    // W2 = 184500 (SS Cap)
     // Profit = 10000
     // Taxable Profit = 9235
     // SS Tax = 0 (since W2 already reached cap)
     // Medicare Tax = 9235 * 0.029 = 267.815
-    const provider = createMockProvider(10000, 181800)
+    const provider = createMockProvider(10000, 184500)
     const schedule = new ScheduleSE(provider)
     expect(schedule.selfEmploymentTax).toBeCloseTo(267.815, 1)
   })

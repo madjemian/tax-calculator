@@ -51,7 +51,7 @@ describe('Schedule2', () => {
     it('should cap SS portion when W2 wages reach SS wage base', () => {
       const provider = createProvider({
         getTotalBusinessProfit: () => 10000,
-        getW2Income: () => 181800, // At SS wage base
+        getW2Income: () => 184500, // At SS wage base
       });
       const s = new Schedule2(provider);
       // Only Medicare tax applies: 9235 * 0.029 = 267.815

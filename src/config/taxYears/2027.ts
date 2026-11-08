@@ -3,13 +3,13 @@ import type { TaxYearConfig } from './types'
 export const CONFIG_2027: TaxYearConfig = {
   year: '2027',
   federal: {
-    standardDeduction: 33000,
-    zeroPercentCapGainsLimit: 101400,
-    fifteenPercentCapGainsLimit: 629000,
+    standardDeduction: 33200,
+    zeroPercentCapGainsLimit: 102100,
+    fifteenPercentCapGainsLimit: 633600,
     additionalMedicareThreshold: 250000,
     niitThreshold: 250000,
     maxCapitalLossDeduction: -3000,
-    socialSecurityWageBase: 186300,
+    socialSecurityWageBase: 192300,
     educationCredit: {
       maxQualifiedExpenses: 10000,
       creditRate: 0.20,
@@ -17,13 +17,13 @@ export const CONFIG_2027: TaxYearConfig = {
       phaseoutEnd: 180000,
     },
     brackets: [
-      { min: 0, max: 25400, rate: 0.10, offset: 0 },
-      { min: 25400, max: 103300, rate: 0.12, offset: 2540 },
-      { min: 103300, max: 216700, rate: 0.22, offset: 11888 },
-      { min: 216700, max: 413650, rate: 0.24, offset: 36836 },
-      { min: 413650, max: 525250, rate: 0.32, offset: 84104 },
-      { min: 525250, max: 787900, rate: 0.35, offset: 119816 },
-      { min: 787900, max: Infinity, rate: 0.37, offset: 211743.5 }
+      { min: 0, max: 25600, rate: 0.10, offset: 0 },
+      { min: 25600, max: 104050, rate: 0.12, offset: 2560 },
+      { min: 104050, max: 218250, rate: 0.22, offset: 11974 },
+      { min: 218250, max: 416650, rate: 0.24, offset: 37098 },
+      { min: 416650, max: 529100, rate: 0.32, offset: 84714 },
+      { min: 529100, max: 793650, rate: 0.35, offset: 120698 },
+      { min: 793650, max: Infinity, rate: 0.37, offset: 213290.5 }
     ]
   },
   california: {

@@ -9,7 +9,7 @@ export const CONFIG_2026: TaxYearConfig = {
     additionalMedicareThreshold: 250000,
     niitThreshold: 250000,
     maxCapitalLossDeduction: -3000,
-    socialSecurityWageBase: 181800,
+    socialSecurityWageBase: 184500,
     educationCredit: {
       maxQualifiedExpenses: 10000,
       creditRate: 0.20,

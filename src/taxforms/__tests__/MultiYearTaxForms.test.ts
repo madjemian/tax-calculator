@@ -13,7 +13,7 @@ describe('Multi-Year Tax Architecture', () => {
       const form = TaxFormFactory.createForm1040('2026', store)
       expect(form).toBeInstanceOf(Form1040_2026)
       expect(form.getStandardDeduction()).toBe(32200)
-      expect(form.getSocialSecurityWageBase()).toBe(181800)
+      expect(form.getSocialSecurityWageBase()).toBe(184500)
       expect(form.getZeroPercentCapGainsLimit()).toBe(98900)
       expect(form.getFifteenPercentCapGainsLimit()).toBe(613700)
     })
@@ -22,10 +22,10 @@ describe('Multi-Year Tax Architecture', () => {
       const store = new UserInputStore(undefined, '2027')
       const form = TaxFormFactory.createForm1040('2027', store)
       expect(form).toBeInstanceOf(Form1040_2027)
-      expect(form.getStandardDeduction()).toBe(33000)
-      expect(form.getSocialSecurityWageBase()).toBe(186300)
-      expect(form.getZeroPercentCapGainsLimit()).toBe(101400)
-      expect(form.getFifteenPercentCapGainsLimit()).toBe(629000)
+      expect(form.getStandardDeduction()).toBe(33200)
+      expect(form.getSocialSecurityWageBase()).toBe(192300)
+      expect(form.getZeroPercentCapGainsLimit()).toBe(102100)
+      expect(form.getFifteenPercentCapGainsLimit()).toBe(633600)
     })
 
     it('creates CaliforniaTax_2026 and CaliforniaTax_2027 with respective standard deductions', () => {
@@ -56,8 +56,8 @@ describe('Multi-Year Tax Architecture', () => {
       // 2026: Taxable = 100000 - 32200 = 67800. Tax = 2480 + (67800 - 24800) * 0.12 = 7640
       expect(form2026.tax).toBe(7640)
 
-      // 2027: Taxable = 100000 - 33000 = 67000. Tax = 2540 + (67000 - 25400) * 0.12 = 7532
-      expect(form2027.tax).toBe(7532)
+      // 2027: Taxable = 100000 - 33200 = 66800. Tax = 2560 + (66800 - 25600) * 0.12 = 7504
+      expect(form2027.tax).toBe(7504)
       expect(form2027.tax).toBeLessThan(form2026.tax)
     })
 
@@ -118,7 +118,7 @@ describe('Multi-Year Tax Architecture', () => {
       expect(appStore.tax).toBe(7640)
 
       appStore.setTaxYear('2027')
-      expect(appStore.tax).toBe(7532)
+      expect(appStore.tax).toBe(7504)
     })
 
     it('rolls over structure and deduction settings from 2026 into 2027 with $0 starting income', () => {
