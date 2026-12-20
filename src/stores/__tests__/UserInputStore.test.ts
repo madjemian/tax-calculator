@@ -614,8 +614,8 @@ describe('UserInputStore', () => {
       store.hsaContribution = 3000; // Not deductible for CA
       store._401kContribution = 5000; // Deductible pre-tax for CA
       // Net W2 (100k - 5k 401k) + 15k profit + 30k conversion + 2k interest = 142000 CA Worldwide AGI
-      // Minus CA Standard Deduction 11400 = 130600
-      expect(store.totalCACalculationBase).toBe(130600);
+      // Minus CA Standard Deduction 11800 = 130200
+      expect(store.totalCACalculationBase).toBe(130200);
     });
 
     it('caTaxableRatio is CA taxable income divided by full calculation base', () => {

@@ -32,12 +32,12 @@ describe('Multi-Year Tax Architecture', () => {
       const store2026 = new UserInputStore(undefined, '2026')
       const caTax2026 = TaxFormFactory.createCaliforniaTax('2026', store2026)
       expect(caTax2026).toBeInstanceOf(CaliforniaTax_2026)
-      expect(store2026.caStandardDeduction).toBe(11400)
+      expect(store2026.caStandardDeduction).toBe(11800)
 
       const store2027 = new UserInputStore(undefined, '2027')
       const caTax2027 = TaxFormFactory.createCaliforniaTax('2027', store2027)
       expect(caTax2027).toBeInstanceOf(CaliforniaTax_2027)
-      expect(store2027.caStandardDeduction).toBe(11700)
+      expect(store2027.caStandardDeduction).toBe(12100)
     })
   })
 

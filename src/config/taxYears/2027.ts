@@ -2,6 +2,16 @@ import type { TaxYearConfig } from './types'
 
 export const CONFIG_2027: TaxYearConfig = {
   year: '2027',
+  metadata: {
+    federalStatus: 'finalized',
+    federalSource: 'IRS Rev. Proc. 2026-35 (IR-2026-133)',
+    ssaWageBaseStatus: 'finalized',
+    ssaWageBaseSource: 'SSA 2027 OASDI Contribution & Benefit Base ($192,300)',
+    californiaStatus: 'projected',
+    californiaSource: 'Projected +2.5% from finalized 2026 CA FTB Schedule Y (final FTB release expected Fall 2027)',
+    formsVerifiedDate: '2026-12-20',
+    notes: 'Federal and SSA parameters finalized; California brackets are projected until Fall 2027 FTB indexing.',
+  },
   federal: {
     standardDeduction: 33200,
     zeroPercentCapGainsLimit: 102100,
@@ -27,17 +37,17 @@ export const CONFIG_2027: TaxYearConfig = {
     ]
   },
   california: {
-    standardDeduction: 11700,
+    standardDeduction: 12100,
     brackets: [
-      { min: 0, max: 22050, rate: 0.01, offset: 0 },
-      { min: 22050, max: 52273, rate: 0.02, offset: 220.50 },
-      { min: 52273, max: 82502, rate: 0.04, offset: 824.96 },
-      { min: 82502, max: 114525, rate: 0.06, offset: 2034.12 },
-      { min: 114525, max: 144742, rate: 0.08, offset: 3955.50 },
-      { min: 144742, max: 739351, rate: 0.093, offset: 6372.86 },
-      { min: 739351, max: 887213, rate: 0.103, offset: 61671.50 },
-      { min: 887213, max: 1478694, rate: 0.113, offset: 76901.29 },
-      { min: 1478694, max: Infinity, rate: 0.123, offset: 143738.64 }
+      { min: 0, max: 23484, rate: 0.01, offset: 0 },
+      { min: 23484, max: 55672, rate: 0.02, offset: 234.84 },
+      { min: 55672, max: 87866, rate: 0.04, offset: 878.60 },
+      { min: 87866, max: 121970, rate: 0.06, offset: 2166.36 },
+      { min: 121970, max: 154154, rate: 0.08, offset: 4212.60 },
+      { min: 154154, max: 787424, rate: 0.093, offset: 6787.32 },
+      { min: 787424, max: 944900, rate: 0.103, offset: 65681.43 },
+      { min: 944900, max: 1574836, rate: 0.113, offset: 81901.46 },
+      { min: 1574836, max: Infinity, rate: 0.123, offset: 153084.23 }
     ]
   }
 }

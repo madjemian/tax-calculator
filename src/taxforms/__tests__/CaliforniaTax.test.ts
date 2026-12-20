@@ -8,14 +8,14 @@ describe('CaliforniaTax', () => {
     beforeEach(() => {
         store = new UserInputStore();
         // Clear default W2 entries created in constructor
-        store.w2Income = []; 
+        store.w2Income = [];
         caTax = new CaliforniaTax(store);
     });
 
     const setIncome = (amount: number) => {
-        // Reset income
+        // Reset income (add 2026 CA standard deduction of $11,800 so taxable base === amount)
         store.w2Income = [];
-        store.addW2Income('Test Income', amount + 11400);
+        store.addW2Income('Test Income', amount + 11800);
     };
 
     it('should calculate 0 tax for 0 income', () => {
@@ -23,88 +23,84 @@ describe('CaliforniaTax', () => {
         expect(caTax.calculateFullCATax()).toBeCloseTo(0, 2);
     });
 
-    it('should calculate correct tax at first bracket max (21512)', () => {
-        // Max bracket 1: 21512 @ 1%
-        // Tax: 21512 * 0.01 = 215.12
-        setIncome(21512);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(215.12, 2);
+    it('should calculate correct tax at first bracket max (22912)', () => {
+        // Max bracket 1: 22912 @ 1%
+        // Tax: 22912 * 0.01 = 229.12
+        setIncome(22912);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(229.12, 2);
     });
 
-    it('should calculate correct tax at second bracket max (50998)', () => {
-        // Bracket 2: 21512 - 50998 @ 2%
-        // Prev Tax: 215.12
-        // This bracket: (50998 - 21512) * 0.02 = 589.72
-        // Total: 804.84
-        setIncome(50998);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(804.84, 2);
+    it('should calculate correct tax at second bracket max (54314)', () => {
+        // Bracket 2: 22912 - 54314 @ 2%
+        // Prev Tax: 229.12
+        // This bracket: (54314 - 22912) * 0.02 = 628.04
+        // Total: 857.16
+        setIncome(54314);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(857.16, 2);
     });
 
-    it('should calculate correct tax at third bracket max (80490)', () => {
-        // Bracket 3: 50998 - 80490 @ 4%
-        // Prev Tax: 804.84
-        // This bracket: (80490 - 50998) * 0.04 = 1179.68
-        // Total: 1984.52
-        setIncome(80490);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(1984.52, 2);
+    it('should calculate correct tax at third bracket max (85722)', () => {
+        // Bracket 3: 54314 - 85722 @ 4%
+        // Prev Tax: 857.16
+        // This bracket: (85722 - 54314) * 0.04 = 1256.32
+        // Total: 2113.48
+        setIncome(85722);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(2113.48, 2);
     });
 
-    it('should calculate correct tax at fourth bracket max (111732)', () => {
-        // Bracket 4: 80490 - 111732 @ 6%
-        // Prev Tax: 1984.52
-        // This bracket: (111732 - 80490) * 0.06 = 1874.52
-        // Total: 3859.04
-        setIncome(111732);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(3859.04, 2);
+    it('should calculate correct tax at fourth bracket max (118996)', () => {
+        // Bracket 4: 85722 - 118996 @ 6%
+        // Prev Tax: 2113.48
+        // This bracket: (118996 - 85722) * 0.06 = 1996.44
+        // Total: 4109.92
+        setIncome(118996);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(4109.92, 2);
     });
 
-    it('should calculate correct tax at fifth bracket max (141212)', () => {
-        // Bracket 5: 111732 - 141212 @ 8%
-        // Prev Tax: 3859.04
-        // This bracket: (141212 - 111732) * 0.08 = 2358.40
-        // Total: 6217.44
-        setIncome(141212);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(6217.44, 2);
+    it('should calculate correct tax at fifth bracket max (150394)', () => {
+        // Bracket 5: 118996 - 150394 @ 8%
+        // Prev Tax: 4109.92
+        // This bracket: (150394 - 118996) * 0.08 = 2511.84
+        // Total: 6621.76
+        setIncome(150394);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(6621.76, 2);
     });
 
-    it('should calculate correct tax at sixth bracket max (721318)', () => {
-        // Bracket 6: 141212 - 721318 @ 9.3%
-        // Prev Tax: 6217.44
-        // This bracket: (721318 - 141212) * 0.093 = 53949.858 -> 53949.86
-        // Total: 60167.30
-        setIncome(721318);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(60167.30, 2);
+    it('should calculate correct tax at sixth bracket max (768218)', () => {
+        // Bracket 6: 150394 - 768218 @ 9.3%
+        // Prev Tax: 6621.76
+        // This bracket: (768218 - 150394) * 0.093 = 57457.632
+        // Total: 64079.39
+        setIncome(768218);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(64079.39, 2);
     });
 
-    it('should calculate correct tax at seventh bracket max (865574)', () => {
-        // Bracket 7: 721318 - 865574 @ 10.3%
-        // Prev Tax: 60167.30
-        // This bracket: (865574 - 721318) * 0.103 = 14858.368 -> 14858.37
-        // Total: 75025.67
-        setIncome(865574);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(75025.67, 2);
+    it('should calculate correct tax at seventh bracket max (921854)', () => {
+        // Bracket 7: 768218 - 921854 @ 10.3%
+        // Prev Tax: 64079.39
+        // This bracket: (921854 - 768218) * 0.103 = 15824.508
+        // Total: 79903.90
+        setIncome(921854);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(79903.90, 2);
     });
 
-    it('should calculate correct tax at eighth bracket max (1442628)', () => {
-        // Bracket 8: 865574 - 1442628 @ 11.3%
-        // Prev Tax: 75025.67
-        // This bracket: (1442628 - 865574) * 0.113 = 65207.102 -> 65207.10
-        // Total: 140232.77
-        setIncome(1442628);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(140232.77, 2);
+    it('should calculate correct tax at eighth bracket max (1536426)', () => {
+        // Bracket 8: 921854 - 1536426 @ 11.3%
+        // Prev Tax: 79903.90
+        // This bracket: (1536426 - 921854) * 0.113 = 69446.636
+        // Total: 149350.54
+        setIncome(1536426);
+        expect(caTax.calculateFullCATax()).toBeCloseTo(149350.54, 2);
     });
-    
+
     it('should calculate correct tax well into the top bracket (2000000)', () => {
-        // Top Bracket: > 1442628 @ 12.3%
-        // Prev Tax: 140232.77
-        // Income: 2,000,000
-        // Taxable in top bracket: 2000000 - 1442628 = 557372
-        // Tax on top: 557372 * 0.123 = 68556.756 -> 68556.76 (rounded? usually not at intermediate unless specified)
-        // Wait, the class uses calculated offsets.
-        // The class logic: topBracket.offset + (taxableAtTopBracket * topBracket.rate)
-        // 140232.77 + (557372 * 0.123) = 140232.77 + 68556.756 = 208789.526
-        
+        // Top Bracket: > 1536426 @ 12.3%
+        // Prev Tax: 149350.54
+        // Taxable in top bracket: 2000000 - 1536426 = 463574
+        // Tax on top: 463574 * 0.123 = 57019.602
+        // Total: 149350.54 + 57019.602 = 206370.142
         setIncome(2000000);
-        expect(caTax.calculateFullCATax()).toBeCloseTo(208789.53, 2); 
+        expect(caTax.calculateFullCATax()).toBeCloseTo(206370.14, 2);
     });
 });
 
@@ -146,8 +142,8 @@ describe('CaliforniaTax - calculateActualCATax and getters', () => {
         it('should return the CA calculation base (W2 - CA deduction; HSA is not deductible in CA)', () => {
             store.addW2Income('Test', 80000);
             store.hsaContribution = 5000;
-            // totalCACalculationBase = 80000 - 11400 (CA standard deduction) = 68600
-            expect(caTax.fullTaxableIncome).toBe(68600);
+            // totalCACalculationBase = 80000 - 11800 (2026 CA standard deduction) = 68200
+            expect(caTax.fullTaxableIncome).toBe(68200);
         });
 
         it('should return 0 when income is 0', () => {

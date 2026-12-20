@@ -2,6 +2,16 @@ import type { TaxYearConfig } from './types'
 
 export const CONFIG_2026: TaxYearConfig = {
   year: '2026',
+  metadata: {
+    federalStatus: 'finalized',
+    federalSource: 'IRS Rev. Proc. 2025-32',
+    ssaWageBaseStatus: 'finalized',
+    ssaWageBaseSource: 'SSA 2026 OASDI Contribution & Benefit Base ($184,500)',
+    californiaStatus: 'finalized',
+    californiaSource: 'CA FTB 2026 Annual Indexing / Schedule Y (3.4% CCPI)',
+    formsVerifiedDate: '2026-12-20',
+    notes: 'All 2026 federal, SSA, and California Schedule Y parameters finalized.',
+  },
   federal: {
     standardDeduction: 32200,
     zeroPercentCapGainsLimit: 98900,
@@ -27,17 +37,17 @@ export const CONFIG_2026: TaxYearConfig = {
     ]
   },
   california: {
-    standardDeduction: 11400,
+    standardDeduction: 11800,
     brackets: [
-      { min: 0, max: 21512, rate: 0.01, offset: 0 },
-      { min: 21512, max: 50998, rate: 0.02, offset: 215.12 },
-      { min: 50998, max: 80490, rate: 0.04, offset: 804.84 },
-      { min: 80490, max: 111732, rate: 0.06, offset: 1984.52 },
-      { min: 111732, max: 141212, rate: 0.08, offset: 3859.04 },
-      { min: 141212, max: 721318, rate: 0.093, offset: 6217.44 },
-      { min: 721318, max: 865574, rate: 0.103, offset: 60167.30 },
-      { min: 865574, max: 1442628, rate: 0.113, offset: 75025.67 },
-      { min: 1442628, max: Infinity, rate: 0.123, offset: 140232.77 }
+      { min: 0, max: 22912, rate: 0.01, offset: 0 },
+      { min: 22912, max: 54314, rate: 0.02, offset: 229.12 },
+      { min: 54314, max: 85722, rate: 0.04, offset: 857.16 },
+      { min: 85722, max: 118996, rate: 0.06, offset: 2113.48 },
+      { min: 118996, max: 150394, rate: 0.08, offset: 4109.92 },
+      { min: 150394, max: 768218, rate: 0.093, offset: 6621.76 },
+      { min: 768218, max: 921854, rate: 0.103, offset: 64079.39 },
+      { min: 921854, max: 1536426, rate: 0.113, offset: 79903.90 },
+      { min: 1536426, max: Infinity, rate: 0.123, offset: 149350.54 }
     ]
   }
 }

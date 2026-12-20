@@ -29,8 +29,22 @@ export interface CaliforniaTaxConfig {
   brackets: TaxBracket[]
 }
 
+export type ConfigStatus = 'projected' | 'finalized'
+
+export interface TaxYearMetadata {
+  federalStatus: ConfigStatus
+  federalSource: string
+  ssaWageBaseStatus: ConfigStatus
+  ssaWageBaseSource: string
+  californiaStatus: ConfigStatus
+  californiaSource: string
+  formsVerifiedDate: string
+  notes?: string
+}
+
 export interface TaxYearConfig {
   year: string
+  metadata: TaxYearMetadata
   federal: FederalTaxConfig
   california: CaliforniaTaxConfig
 }
