@@ -73,5 +73,7 @@ describe('BackupService', () => {
     const result = BackupService.validateAndNormalizeBackupFile(legacyBackup, '2026')
     expect(result.isValid).toBe(true)
     expect(result.normalizedData?.qualifiedEducationExpenses).toBe(0)
+    expect(result.normalizedData?.priorYearTax).toBe(0)
+    expect(result.normalizedData?.priorYearSafeHarborRate).toBe(1.1)
   })
 })

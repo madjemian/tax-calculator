@@ -3,7 +3,7 @@ import { UserInputStore } from './UserInputStore';
 import { Form1040 } from '../taxforms/1040';
 import { CaliforniaTax } from '../taxforms/CaliforniaTax';
 import { TaxFormFactory } from '../taxforms/TaxFormFactory';
-import { DEFAULT_TAX_YEAR } from '../config/taxYears';
+import { DEFAULT_TAX_YEAR, SUPPORTED_TAX_YEARS } from '../config/taxYears';
 
 export class AppStore {
   selectedYear: string
@@ -57,6 +57,27 @@ export class AppStore {
     const priorStore = this.getUserInputStore(fromYear)
     const currentStore = this.currentUserInputStore
     currentStore.rolloverFrom(priorStore, keepAmounts)
+    if (!keepAmounts) {
+      const priorForm = TaxFormFactory.createForm1040(fromYear, priorStore)
+      currentStore.setPriorYearTax(priorForm.tax)
+      currentStore.setPriorYearSafeHarborRate(priorForm.getAgi() > 150000 ? 1.1 : 1.0)
+    }
+  }
+
+  get priorYearSummary(): { year: string; tax: number; agi: number; suggestedRate: number } | null {
+    const priorYear = String(parseInt(this.selectedYear, 10) - 1)
+    if (!(SUPPORTED_TAX_YEARS as readonly string[]).includes(priorYear)) {
+      return null
+    }
+    const priorStore = this.getUserInputStore(priorYear)
+    const priorForm = TaxFormFactory.createForm1040(priorYear, priorStore)
+    const agi = Math.round(priorForm.getAgi())
+    return {
+      year: priorYear,
+      tax: priorForm.tax,
+      agi,
+      suggestedRate: agi > 150000 ? 1.1 : 1.0,
+    }
   }
 
   get form1040(): Form1040 {

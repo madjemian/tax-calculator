@@ -26,6 +26,8 @@ export type UserInputData = {
   optionExerciseWithholding: number
   foreignTaxCredit: number
   qualifiedEducationExpenses?: number
+  priorYearTax?: number
+  priorYearSafeHarborRate?: number
   taxYear?: string
 }
 
@@ -67,6 +69,8 @@ export class UserInputStore implements UserInputData {
   optionExerciseWithholding: number = 0
   foreignTaxCredit: number = 0
   qualifiedEducationExpenses: number = 0
+  priorYearTax: number = 0
+  priorYearSafeHarborRate: number = 1.1
 
   constructor(initialData?: UserInputData, taxYear: string = '2026') {
     // Initialize any necessary state or properties here
@@ -109,6 +113,8 @@ export class UserInputStore implements UserInputData {
       optionExerciseWithholding: this.optionExerciseWithholding,
       foreignTaxCredit: this.foreignTaxCredit,
       qualifiedEducationExpenses: this.qualifiedEducationExpenses,
+      priorYearTax: this.priorYearTax,
+      priorYearSafeHarborRate: this.priorYearSafeHarborRate,
     }
   }
 
@@ -204,6 +210,8 @@ export class UserInputStore implements UserInputData {
       this.optionExerciseWithholding = data.optionExerciseWithholding
       this.foreignTaxCredit = data.foreignTaxCredit
       this.qualifiedEducationExpenses = data.qualifiedEducationExpenses ?? 0
+      this.priorYearTax = data.priorYearTax ?? 0
+      this.priorYearSafeHarborRate = data.priorYearSafeHarborRate === 1.0 ? 1.0 : 1.1
     }
   }
 
@@ -443,6 +451,12 @@ export class UserInputStore implements UserInputData {
   }
   setQualifiedEducationExpenses(value: number) {
     this.qualifiedEducationExpenses = value
+  }
+  setPriorYearTax(value: number) {
+    this.priorYearTax = Math.max(0, value)
+  }
+  setPriorYearSafeHarborRate(rate: number) {
+    this.priorYearSafeHarborRate = rate === 1.0 ? 1.0 : 1.1
   }
 
   // Helper method to sum quarterly data
@@ -828,6 +842,8 @@ export class UserInputStore implements UserInputData {
     this.taxPaidQ4 = 0
     this.optionExerciseWithholding = 0
     this.foreignTaxCredit = 0
+    this.priorYearTax = 0
+    this.priorYearSafeHarborRate = 1.1
   }
 
   exportBackup(taxYear?: string) {

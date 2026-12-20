@@ -8,7 +8,25 @@ export const PERIODS = [
   { name: 'Jan 1 - Dec 31', months: 12, factor: 1, label: 'Q4' },
 ] as const
 
+// IRS Form 2210, Schedule AI, Line 20 applicable percentages.
+// These already incorporate the 90% current-year safe harbor (25%, 50%, 75%, 100% of 90%).
 export const INSTALLMENT_RATIOS = [0.225, 0.45, 0.675, 0.90]
+
+export interface ScheduleAIOptions {
+  priorYearTax?: number
+  priorYearSafeHarborRate?: number // 1.0 (100% if prior AGI <= $150k) or 1.1 (110% if prior AGI > $150k)
+}
+
+export interface SafeHarborSummary {
+  currentYearTax: number
+  currentYearSafeHarbor: number       // Form 2210 Line 5: 90% of current-year tax
+  priorYearTax: number
+  priorYearSafeHarborRate: number     // 1.0 or 1.1
+  priorYearSafeHarbor: number | null  // Form 2210 Line 8: 100%/110% of prior-year tax (null if not set)
+  requiredAnnualPayment: number       // Form 2210 Line 9: smaller of Line 5 or Line 8
+  regularQuarterlyInstallment: number // Schedule AI Line 24: 25% of Line 9
+  isPriorYearCapBinding: boolean      // true if prior-year safe harbor is lower than 90% of current-year tax
+}
 
 export interface ScheduleAICalculationResult {
   periodName: string
@@ -22,20 +40,73 @@ export interface ScheduleAICalculationResult {
   annualizedGross: number
   annualizedAGI: number
   annualizedTax: number
-  cumulativeTarget: number
-  withholdingDeemedPaid: number
-  requiredPayment: number
+  annualizedCumulativeTax: number // Schedule AI Line 21: annualizedTax * installmentRatio
+  annualizedInstallment: number   // Schedule AI Line 23: max(0, Line 21 - prior installments)
+  regularInstallmentCap: number   // Schedule AI Line 26: regular installment + carryover
+  requiredInstallment: number     // Schedule AI Line 27: min(Line 23, Line 26)
+  isCappedBySafeHarbor: boolean   // true if Line 26 < Line 23
+  cumulativeTarget: number        // Cumulative sum of Line 27 through this period
+  withholdingDeemedPaid: number   // Cumulative withholding through this period
+  requiredPayment: number         // Net estimated tax payment required for this period
+}
+
+/**
+ * Computes the IRS Form 2210 Part I Required Annual Payment (Line 9):
+ * the smaller of 90% of current-year tax or 100%/110% of prior-year total tax.
+ */
+export function calculateSafeHarborSummary(
+  currentYearTax: number,
+  priorYearTax: number = 0,
+  priorYearSafeHarborRate: number = 1.1
+): SafeHarborSummary {
+  const safeCurrentYearTax = Math.max(0, currentYearTax)
+  const currentYearSafeHarbor = safeCurrentYearTax * 0.90
+  const hasPriorYearTax = priorYearTax > 0
+  const priorYearSafeHarbor = hasPriorYearTax ? priorYearTax * priorYearSafeHarborRate : null
+  const requiredAnnualPayment =
+    priorYearSafeHarbor !== null
+      ? Math.min(currentYearSafeHarbor, priorYearSafeHarbor)
+      : currentYearSafeHarbor
+
+  return {
+    currentYearTax: safeCurrentYearTax,
+    currentYearSafeHarbor,
+    priorYearTax: hasPriorYearTax ? priorYearTax : 0,
+    priorYearSafeHarborRate,
+    priorYearSafeHarbor,
+    requiredAnnualPayment,
+    regularQuarterlyInstallment: requiredAnnualPayment / 4,
+    isPriorYearCapBinding:
+      priorYearSafeHarbor !== null && priorYearSafeHarbor < currentYearSafeHarbor,
+  }
 }
 
 /**
  * Calculates the required estimated tax payments for each period using the
- * Annualized Income Installment Method (Schedule AI).
+ * IRS Form 2210 Annualized Income Installment Method (Schedule AI),
+ * capped by the Form 2210 Line 9 Required Annual Payment (lesser of 90% of
+ * current-year tax or 100%/110% of prior-year total tax).
  */
 export function calculateScheduleAI(
   store: UserInputStore,
-  targetPercentage: number
+  options?: ScheduleAIOptions
 ): ScheduleAICalculationResult[] {
   const results: ScheduleAICalculationResult[] = []
+  const taxYear = store.taxYear || '2026'
+
+  const priorYearTax = options?.priorYearTax ?? store.priorYearTax ?? 0
+  const priorYearSafeHarborRate =
+    options?.priorYearSafeHarborRate ?? store.priorYearSafeHarborRate ?? 1.1
+
+  const currentYearTax = TaxFormFactory.createForm1040(taxYear, store).tax
+  const safeHarbor = calculateSafeHarborSummary(
+    currentYearTax,
+    priorYearTax,
+    priorYearSafeHarborRate
+  )
+
+  let priorInstallmentsSum = 0 // Schedule AI Line 22 (sum of prior periods' Line 27)
+  let priorCarryover = 0       // Schedule AI Line 25 (prev Line 26 - prev Line 27)
   let priorRequiredPayments = 0
 
   const totalQuarterlyW2 =
@@ -63,8 +134,8 @@ export function calculateScheduleAI(
     const period = PERIODS[i]
     const installmentRatio = INSTALLMENT_RATIOS[i]
 
-    // 1. Calculate Period Income
-    
+    // 1. Calculate Period Income (3mo, 5mo, 8mo, 12mo)
+
     // W2:
     let periodW2 = 0
     if (i === 0) periodW2 = store.w2IncomeQuarterly.q1
@@ -79,11 +150,11 @@ export function calculateScheduleAI(
     else if (i === 2) periodBusinessProfit = store.businessProfitQuarterly.q1 + store.businessProfitQuarterly.q2 + (store.businessProfitQuarterly.q3 * 2 / 3)
     else periodBusinessProfit = totalQuarterlyBusinessProfit
 
-    // Calculate Withholding for the period
+    // Cumulative withholding applied through each quarterly installment due date
     let periodWithholding = 0
     if (i === 0) periodWithholding = store.withholdingQuarterly.q1
-    else if (i === 1) periodWithholding = store.withholdingQuarterly.q1 + (store.withholdingQuarterly.q2 * 2 / 3)
-    else if (i === 2) periodWithholding = store.withholdingQuarterly.q1 + store.withholdingQuarterly.q2 + (store.withholdingQuarterly.q3 * 2 / 3)
+    else if (i === 1) periodWithholding = store.withholdingQuarterly.q1 + store.withholdingQuarterly.q2
+    else if (i === 2) periodWithholding = store.withholdingQuarterly.q1 + store.withholdingQuarterly.q2 + store.withholdingQuarterly.q3
     else periodWithholding = totalQuarterlyWithholding
 
     // Investment Income:
@@ -133,16 +204,17 @@ export function calculateScheduleAI(
     const annualizedBusinessProfit = periodBusinessProfit * factor
     const annualizedOptions = periodOptions * factor
     const annualizedRothConversions = periodRothConversions * factor
-    
+
     // Create Mock Store
-    const mockStore = new UserInputStore()
-    
-    // Copy Deductions (Assumed annual)
+    const mockStore = new UserInputStore(undefined, taxYear)
+
+    // Copy Deductions & Credits (Assumed annual)
     mockStore.hsaContribution = baseData.hsaContribution
     mockStore._401kContribution = baseData._401kContribution
     mockStore._403bContribution = baseData._403bContribution
     mockStore.propertyTaxes = baseData.propertyTaxes
     mockStore.foreignTaxCredit = baseData.foreignTaxCredit
+    mockStore.qualifiedEducationExpenses = baseData.qualifiedEducationExpenses ?? 0
 
     // Set Annualized Income
     mockStore.w2Income = []
@@ -152,15 +224,15 @@ export function calculateScheduleAI(
     if (annualizedBusinessProfit !== 0) {
       mockStore.addBusinessIncome('Annualized Business', annualizedBusinessProfit, 0)
     }
-    
+
     mockStore.optionExercises = []
     if (annualizedOptions > 0) {
-      mockStore.addOptionExercise('2026-12-31', annualizedOptions)
+      mockStore.addOptionExercise(`${taxYear}-12-31`, annualizedOptions)
     }
 
     mockStore.rothConversions = []
     if (annualizedRothConversions > 0) {
-      mockStore.addRothConversion('Annualized Conversion', annualizedRothConversions, '2026-12-31')
+      mockStore.addRothConversion('Annualized Conversion', annualizedRothConversions, `${taxYear}-12-31`)
     }
 
     // Set Annualized Investment Income
@@ -171,20 +243,28 @@ export function calculateScheduleAI(
     mockStore.investmentIncome.longTermCapitalGains.q1 = periodLTG * factor
     mockStore.investmentIncome.shortTermCapitalGains.q1 = periodSTG * factor
 
-    // Calculate Tax
-    const form1040 = TaxFormFactory.createForm1040(store.taxYear || '2026', mockStore)
+    // Calculate Tax (Schedule AI Line 19)
+    const form1040 = TaxFormFactory.createForm1040(taxYear, mockStore)
     const annualizedTax = form1040.tax
     const annualizedAGI = form1040.getAgi()
-    
-    // 3. Calculate Required Installment
-    const targetAnnualPayment = annualizedTax * targetPercentage
-    const cumulativeTarget = targetAnnualPayment * installmentRatio
-    
+
+    // 3. Calculate Required Installment (Schedule AI Lines 20-27)
+    // Line 21: Line 19 * Line 20 (already accounts for 90% safe harbor)
+    const annualizedCumulativeTax = annualizedTax * installmentRatio
+    // Line 23: Line 21 - Line 22 (sum of prior periods' Line 27)
+    const annualizedInstallment = Math.max(0, annualizedCumulativeTax - priorInstallmentsSum)
+    // Line 26: Line 24 (25% of Required Annual Payment) + Line 25 (carryover)
+    const regularInstallmentCap = safeHarbor.regularQuarterlyInstallment + priorCarryover
+    // Line 27: smaller of Line 23 or Line 26
+    const requiredInstallment = Math.min(annualizedInstallment, regularInstallmentCap)
+    const isCappedBySafeHarbor = annualizedInstallment > regularInstallmentCap + 0.01
+
+    const cumulativeTarget = priorInstallmentsSum + requiredInstallment
+
     const withholdingDeemedPaid = periodWithholding
-    
     const neededTotal = Math.max(0, cumulativeTarget - withholdingDeemedPaid)
     const requiredPayment = Math.max(0, neededTotal - priorRequiredPayments)
-    
+
     const annualizedGross = totalPeriodIncome * factor
 
     results.push({
@@ -199,11 +279,19 @@ export function calculateScheduleAI(
       annualizedGross,
       annualizedAGI,
       annualizedTax,
+      annualizedCumulativeTax,
+      annualizedInstallment,
+      regularInstallmentCap,
+      requiredInstallment,
+      isCappedBySafeHarbor,
       cumulativeTarget,
       withholdingDeemedPaid,
-      requiredPayment
+      requiredPayment,
     })
 
+    // Advance carryovers for next period
+    priorCarryover = Math.max(0, regularInstallmentCap - requiredInstallment)
+    priorInstallmentsSum = cumulativeTarget
     priorRequiredPayments += requiredPayment
   }
 

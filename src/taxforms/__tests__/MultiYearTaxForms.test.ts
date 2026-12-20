@@ -158,6 +158,13 @@ describe('Multi-Year Tax Architecture', () => {
 
       // Taxes paid reset
       expect(store2027.taxPaidQ1).toBe(0)
+
+      // Prior-year safe harbor auto-populated from 2026 calculated tax & AGI (> $150k -> 110%)
+      const form2026 = TaxFormFactory.createForm1040('2026', store2026)
+      expect(store2027.priorYearTax).toBe(form2026.tax)
+      expect(store2027.priorYearSafeHarborRate).toBe(1.1)
+      expect(appStore.priorYearSummary?.year).toBe('2026')
+      expect(appStore.priorYearSummary?.tax).toBe(form2026.tax)
     })
 
     it('should calculate Form 8863 Lifetime Learning Credit correctly in 2027', () => {

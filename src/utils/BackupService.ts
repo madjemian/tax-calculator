@@ -116,6 +116,8 @@ export class BackupService {
       optionExerciseWithholding: 0,
       foreignTaxCredit: 0,
       qualifiedEducationExpenses: 0,
+      priorYearTax: 0,
+      priorYearSafeHarborRate: 1.1,
     }
 
     // Copy over existing data, using defaults for missing fields
@@ -192,16 +194,19 @@ export class BackupService {
     const numericFields = [
       'hsaContribution', '_401kContribution', '_403bContribution', 'propertyTaxes',
       'withholding1', 'withholding2', 'taxPaidQ1', 'taxPaidQ2', 'taxPaidQ3', 'taxPaidQ4',
-      'optionExerciseWithholding', 'foreignTaxCredit', 'qualifiedEducationExpenses'
+      'optionExerciseWithholding', 'foreignTaxCredit', 'qualifiedEducationExpenses',
+      'priorYearTax', 'priorYearSafeHarborRate'
     ]
 
     for (const field of numericFields) {
       if (typeof backupData.data[field] === 'number') {
         (normalizedData as any)[field] = backupData.data[field]
       } else if (backupData.data[field] !== undefined) {
-        warnings.push(`Invalid value for ${field}, using default (0)`)
+        const defaultVal = (normalizedData as any)[field]
+        warnings.push(`Invalid value for ${field}, using default (${defaultVal})`)
       } else {
-        warnings.push(`Missing field ${field}, using default (0)`)
+        const defaultVal = (normalizedData as any)[field]
+        warnings.push(`Missing field ${field}, using default (${defaultVal})`)
       }
     }
 
