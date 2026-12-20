@@ -1,8 +1,11 @@
-import { Card, H3, HTMLTable, FormGroup, RadioGroup, Radio, Button, Collapse, Callout, Tag } from '@blueprintjs/core'
+import { Card, H3, HTMLTable, FormGroup, Checkbox, Button, Collapse, Callout, Tag } from '@blueprintjs/core'
 import { observer } from 'mobx-react-lite'
 import { NumericFormat } from 'react-number-format'
 import { UserInputStore } from '../../stores/UserInputStore'
-import { calculateScheduleAI, calculateSafeHarborSummary } from '../../taxforms/ScheduleAI'
+import {
+  calculateScheduleAI,
+  calculateSafeHarborSummary,
+} from '../../taxforms/ScheduleAI'
 import { DetailedBreakdownTable } from '../estimated-payments/DetailedBreakdownTable'
 import NumberInput from '../NumberInput'
 import { useContext, useState } from 'react'
@@ -13,6 +16,8 @@ const EstimatedPaymentsTab = observer((props: { store: UserInputStore }) => {
   const appStore = useContext(appStoreContext)
   const [showDetails, setShowDetails] = useState(false)
 
+  const currentYear = store.taxYear || '2026'
+  const priorYear = String(parseInt(currentYear, 10) - 1)
   const priorYearSummary = appStore.priorYearSummary
 
   // Perform Schedule AI Calculations (already incorporates 90% current-year rule,
@@ -29,6 +34,67 @@ const EstimatedPaymentsTab = observer((props: { store: UserInputStore }) => {
   const w2Q = store.w2IncomeQuarterly
   const bizQ = store.businessProfitQuarterly
   const whQ = store.withholdingQuarterly
+
+  const hasPriorYearTax = store.priorYearTax > 0
+
+  // Gross safe harbor totals & equal quarterly installments (before withholding/payments)
+  const annual90 = Math.max(0, appStore.tax) * 0.90
+  const quarterly90 = annual90 / 4
+
+  const annual100 = hasPriorYearTax ? store.priorYearTax * 1.0 : 0
+  const quarterly100 = annual100 / 4
+
+  const annual110 = hasPriorYearTax ? store.priorYearTax * 1.1 : 0
+  const quarterly110 = annual110 / 4
+
+  // Highlight a safe harbor column ONLY if Schedule AI was actually capped by it
+  const anyQuarterCapped = calculations.some((c) => c.isCappedBySafeHarbor)
+  let cappedByColumn: '90' | '100' | '110' | null = null
+  if (anyQuarterCapped) {
+    if (safeHarbor.isPriorYearCapBinding) {
+      cappedByColumn = store.priorYearSafeHarborRate === 1.0 ? '100' : '110'
+    } else {
+      cappedByColumn = '90'
+    }
+  }
+
+  const getHeaderStyle = (col: '90' | '100' | '110', isFirstSafeHarbor: boolean = false) => {
+    const isCapping = cappedByColumn === col
+    return {
+      borderLeft: isFirstSafeHarbor ? '2px solid #d8e1e8' : undefined,
+      backgroundColor: isCapping ? '#e6f7ee' : undefined,
+      borderBottom: isCapping ? '3px solid #0f9960' : undefined,
+      color: isCapping ? '#0a6640' : undefined,
+      textDecoration: isCapping ? 'underline' : undefined,
+      whiteSpace: 'nowrap' as const,
+    }
+  }
+
+  const getCellStyle = (
+    col: '90' | '100' | '110',
+    rowCapped: boolean,
+    isFirstSafeHarbor: boolean = false
+  ) => {
+    const isCappingCol = cappedByColumn === col
+    const isCappedCell = isCappingCol && rowCapped
+    return {
+      borderLeft: isFirstSafeHarbor ? '2px solid #d8e1e8' : undefined,
+      backgroundColor: isCappedCell ? '#e6f7ee' : isCappingCol ? '#f4fbf7' : undefined,
+      fontWeight: isCappedCell ? ('bold' as const) : ('normal' as const),
+      color: isCappedCell ? '#0a6640' : undefined,
+    }
+  }
+
+  const getFooterCellStyle = (col: '90' | '100' | '110', isFirstSafeHarbor: boolean = false) => {
+    const isCapping = cappedByColumn === col
+    return {
+      borderLeft: isFirstSafeHarbor ? '2px solid #d8e1e8' : undefined,
+      backgroundColor: isCapping ? '#e6f7ee' : undefined,
+      fontWeight: 'bold' as const,
+      color: isCapping ? '#0a6640' : undefined,
+      textDecoration: isCapping ? 'underline' : undefined,
+    }
+  }
 
   const sumQ = (q: { q1: number; q2: number; q3: number; q4: number }) =>
     q.q1 + q.q2 + q.q3 + q.q4
@@ -82,14 +148,13 @@ const EstimatedPaymentsTab = observer((props: { store: UserInputStore }) => {
         </HTMLTable>
       </Card>
 
-
       <H3>Schedule AI (Annualized Income Installment)</H3>
       <Card style={{ marginBottom: '16px' }}>
-        <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px' }}>
           <FormGroup
-            label={<strong>Prior Year Total Tax (Form 1040, Line 24)</strong>}
-            helperText="Enter prior-year total federal tax to cap payments at 100%/110% of prior year (leave $0 for no prior-year cap)."
-            style={{ minWidth: '240px', maxWidth: '340px', marginBottom: 0 }}
+            label={<strong>Prior Year Total Tax ({priorYear} Form 1040, Line 24)</strong>}
+            helperText="Enter prior-year total federal tax to display 100%/110% safe harbor values and cap Schedule AI (leave $0 for no prior-year cap)."
+            style={{ minWidth: '240px', maxWidth: '400px', marginBottom: 0 }}
           >
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <div style={{ flex: 1 }}>
@@ -122,91 +187,124 @@ const EstimatedPaymentsTab = observer((props: { store: UserInputStore }) => {
             </div>
           </FormGroup>
 
-          <FormGroup
-            label={<strong>Prior Year Safe Harbor Cap</strong>}
-            helperText="Applies when prior-year total tax is entered above."
-            style={{ marginBottom: 0 }}
-          >
-            <RadioGroup
-              onChange={(e) => store.setPriorYearSafeHarborRate(parseFloat(e.currentTarget.value))}
-              selectedValue={store.priorYearSafeHarborRate}
-            >
-              <Radio label="100% of Prior Year Tax (Prior AGI ≤ $150k)" value={1.0} />
-              <Radio label="110% of Prior Year Tax (Prior AGI > $150k)" value={1.1} />
-            </RadioGroup>
-          </FormGroup>
+          <Checkbox
+            checked={store.priorYearSafeHarborRate === 1.1}
+            onChange={(e) => store.setPriorYearSafeHarborRate(e.currentTarget.checked ? 1.1 : 1.0)}
+            label={`${priorYear} AGI > $150,000 (prior-year safe harbor requires 110% instead of 100%)`}
+            style={{ marginBottom: 0, marginTop: '4px' }}
+          />
         </div>
 
         <Callout
-          intent={safeHarbor.isPriorYearCapBinding ? 'success' : 'primary'}
+          intent={cappedByColumn ? 'success' : 'primary'}
           style={{ marginBottom: '20px', fontSize: '0.9em' }}
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <strong>90% of Current-Year Tax:</strong>{' '}
-              <NumericFormat value={Math.round(safeHarbor.currentYearSafeHarbor)} displayType="text" thousandSeparator={true} prefix="$" />
-              {' | '}
-              <strong>Prior-Year Safe Harbor ({Math.round(safeHarbor.priorYearSafeHarborRate * 100)}%):</strong>{' '}
-              {safeHarbor.priorYearSafeHarbor !== null ? (
-                <NumericFormat value={Math.round(safeHarbor.priorYearSafeHarbor)} displayType="text" thousandSeparator={true} prefix="$" />
-              ) : (
-                <span>Not set</span>
-              )}
-              {' | '}
-              <strong>Required Annual Payment (Line 9):</strong>{' '}
+              <strong>Required Annual Payment (Form 2210, Line 9):</strong>{' '}
               <NumericFormat value={Math.round(safeHarbor.requiredAnnualPayment)} displayType="text" thousandSeparator={true} prefix="$" />
               {' '}
               (
               <NumericFormat value={Math.round(safeHarbor.regularQuarterlyInstallment)} displayType="text" thousandSeparator={true} prefix="$" />
-              /qtr cap)
+              /qtr cap — smaller of 90% of {currentYear} tax
+              {hasPriorYearTax ? ` or ${Math.round(safeHarbor.priorYearSafeHarborRate * 100)}% of ${priorYear} tax` : ''})
             </div>
-            <Tag intent={safeHarbor.isPriorYearCapBinding ? 'success' : 'primary'} round>
-              {safeHarbor.isPriorYearCapBinding
-                ? `Prior-Year ${Math.round(safeHarbor.priorYearSafeHarborRate * 100)}% Cap Active`
-                : '90% Current-Year Rule Active'}
-            </Tag>
+            {cappedByColumn ? (
+              <Tag intent="success" round>
+                Capped by {cappedByColumn === '90' ? `90% (${currentYear})` : `${cappedByColumn}% (${priorYear})`}
+              </Tag>
+            ) : (
+              <Tag intent="none" round>
+                Not Capped by Safe Harbor
+              </Tag>
+            )}
           </div>
         </Callout>
 
-        <HTMLTable striped style={{ width: '100%' }}>
-          <thead>
-            <tr>
-              <th>Period</th>
-              <th>Annualized Tax</th>
-              <th>Cumulative Target</th>
-              <th>Withholding Applied</th>
-              <th>Required Payment</th>
-            </tr>
-          </thead>
-          <tbody>
-            {calculations.map((row, i) => (
-              <tr key={i}>
-                <td>{row.periodName}</td>
-                <td><NumericFormat value={Math.round(row.annualizedTax)} displayType="text" thousandSeparator={true} prefix="$" /></td>
-                <td>
-                  <NumericFormat value={Math.round(row.cumulativeTarget)} displayType="text" thousandSeparator={true} prefix="$" />
-                  {row.isCappedBySafeHarbor && (
-                    <Tag minimal intent="success" style={{ marginLeft: '6px' }}>Capped</Tag>
+        <div style={{ overflowX: 'auto' }}>
+          <HTMLTable striped style={{ width: '100%' }}>
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Annualized Tax</th>
+                <th>Cumulative Target</th>
+                <th>Withholding Applied</th>
+                <th>Required Payment</th>
+                <th style={getHeaderStyle('90', true)}>
+                  90% ({currentYear})
+                </th>
+                <th style={getHeaderStyle('100')}>
+                  100% ({priorYear})
+                </th>
+                <th style={getHeaderStyle('110')}>
+                  110% ({priorYear})
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {calculations.map((row, i) => (
+                <tr key={i}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{row.periodName}</td>
+                  <td><NumericFormat value={Math.round(row.annualizedTax)} displayType="text" thousandSeparator={true} prefix="$" /></td>
+                  <td>
+                    <NumericFormat value={Math.round(row.cumulativeTarget)} displayType="text" thousandSeparator={true} prefix="$" />
+                    {row.isCappedBySafeHarbor && (
+                      <Tag minimal intent="success" style={{ marginLeft: '6px' }}>Capped</Tag>
+                    )}
+                  </td>
+                  <td>
+                    <NumericFormat value={Math.round(row.withholdingDeemedPaid)} displayType="text" thousandSeparator={true} prefix="$" />
+                  </td>
+                  <td style={{ fontWeight: 'bold', color: '#106ba3' }}>
+                    <NumericFormat value={Math.round(row.requiredPayment)} displayType="text" thousandSeparator={true} prefix="$" />
+                  </td>
+                  <td style={getCellStyle('90', row.isCappedBySafeHarbor, true)}>
+                    <NumericFormat value={Math.round(quarterly90)} displayType="text" thousandSeparator={true} prefix="$" />
+                  </td>
+                  <td style={getCellStyle('100', row.isCappedBySafeHarbor)}>
+                    {hasPriorYearTax ? (
+                      <NumericFormat value={Math.round(quarterly100)} displayType="text" thousandSeparator={true} prefix="$" />
+                    ) : (
+                      <span style={{ color: '#8a9ba8' }}>—</span>
+                    )}
+                  </td>
+                  <td style={getCellStyle('110', row.isCappedBySafeHarbor)}>
+                    {hasPriorYearTax ? (
+                      <NumericFormat value={Math.round(quarterly110)} displayType="text" thousandSeparator={true} prefix="$" />
+                    ) : (
+                      <span style={{ color: '#8a9ba8' }}>—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr style={{ borderTop: '2px solid #ccc' }}>
+                <td colSpan={4} style={{ textAlign: 'right', fontWeight: 'bold' }}>Total Estimated Payments Required:</td>
+                <td style={{ fontWeight: 'bold' }}>
+                  <NumericFormat value={Math.round(totalRequired)} displayType="text" thousandSeparator={true} prefix="$" />
+                </td>
+                <td style={getFooterCellStyle('90', true)}>
+                  <NumericFormat value={Math.round(annual90)} displayType="text" thousandSeparator={true} prefix="$" />
+                </td>
+                <td style={getFooterCellStyle('100')}>
+                  {hasPriorYearTax ? (
+                    <NumericFormat value={Math.round(annual100)} displayType="text" thousandSeparator={true} prefix="$" />
+                  ) : (
+                    <span style={{ color: '#8a9ba8' }}>—</span>
                   )}
                 </td>
-                <td>
-                  <NumericFormat value={Math.round(row.withholdingDeemedPaid)} displayType="text" thousandSeparator={true} prefix="$" />
-                </td>
-                <td style={{ fontWeight: 'bold', color: '#106ba3' }}>
-                  <NumericFormat value={Math.round(row.requiredPayment)} displayType="text" thousandSeparator={true} prefix="$" />
+                <td style={getFooterCellStyle('110')}>
+                  {hasPriorYearTax ? (
+                    <NumericFormat value={Math.round(annual110)} displayType="text" thousandSeparator={true} prefix="$" />
+                  ) : (
+                    <span style={{ color: '#8a9ba8' }}>—</span>
+                  )}
                 </td>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr style={{ borderTop: '2px solid #ccc' }}>
-              <td colSpan={4} style={{ textAlign: 'right', fontWeight: 'bold' }}>Total Estimated Payments Required:</td>
-              <td style={{ fontWeight: 'bold' }}>
-                <NumericFormat value={Math.round(totalRequired)} displayType="text" thousandSeparator={true} prefix="$" />
-              </td>
-            </tr>
-          </tfoot>
-        </HTMLTable>
+            </tfoot>
+          </HTMLTable>
+        </div>
 
         <div style={{ marginTop: '20px' }}>
           <Button
@@ -224,7 +322,7 @@ const EstimatedPaymentsTab = observer((props: { store: UserInputStore }) => {
         </div>
 
         <div style={{ marginTop: '16px', fontSize: '0.9em', color: '#666' }}>
-          * Uses the IRS Form 2210 Annualized Income Installment Method (Schedule AI). Schedule AI's installment ratios (22.5%, 45%, 67.5%, 90%) already incorporate the 90% current-year safe harbor, and each period's installment is capped by the Form 2210 Line 9 regular installment plus prior carryover (smaller of 90% of current-year tax or 100%/110% of prior-year total tax).
+          * <strong>Required Payment</strong> is the net check/Direct Pay amount needed each quarter under Schedule AI after subtracting your cumulative withholding. The <strong>90% ({currentYear})</strong>, <strong>100% ({priorYear})</strong>, and <strong>110% ({priorYear})</strong> columns show the gross quarterly safe harbor amounts (25% of annual safe harbor each quarter, before withholding) and annual totals; a column is highlighted only when Schedule AI is capped by that safe harbor.
         </div>
       </Card>
     </>

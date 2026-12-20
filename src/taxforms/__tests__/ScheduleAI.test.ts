@@ -1,5 +1,40 @@
 import { UserInputStore } from '../../stores/UserInputStore'
-import { calculateScheduleAI, calculateSafeHarborSummary } from '../ScheduleAI'
+import {
+  calculateScheduleAI,
+  calculateSafeHarborSummary,
+  calculatePriorYearSafeHarborSchedule,
+} from '../ScheduleAI'
+
+describe('calculatePriorYearSafeHarborSchedule', () => {
+  it('computes 4 equal quarterly payments at 100% and 110% with zero withholding', () => {
+    const noWh = { q1: 0, q2: 0, q3: 0, q4: 0 }
+
+    const s100 = calculatePriorYearSafeHarborSchedule(20000, 1.0, noWh)
+    expect(s100.annualTarget).toBeCloseTo(20000, 2)
+    expect(s100.quarterlyTarget).toBeCloseTo(5000, 2)
+    expect(s100.quarters.map((q) => q.requiredPayment)).toEqual([5000, 5000, 5000, 5000])
+    expect(s100.totalRequiredPayments).toBeCloseTo(20000, 2)
+
+    const s110 = calculatePriorYearSafeHarborSchedule(20000, 1.1, noWh)
+    expect(s110.annualTarget).toBeCloseTo(22000, 2)
+    expect(s110.quarterlyTarget).toBeCloseTo(5500, 2)
+    expect(s110.quarters.map((q) => q.requiredPayment)).toEqual([5500, 5500, 5500, 5500])
+    expect(s110.totalRequiredPayments).toBeCloseTo(22000, 2)
+  })
+
+  it('carries Q1 withholding surplus forward across subsequent quarters', () => {
+    // $10,000 all withheld in Q1; prior-year tax $20,000 at 110% = $22,000 ($5,500/qtr)
+    const q1OnlyWh = { q1: 10000, q2: 0, q3: 0, q4: 0 }
+    const s110 = calculatePriorYearSafeHarborSchedule(20000, 1.1, q1OnlyWh)
+
+    // Q1: 5500 - 10000 = 0
+    // Q2: 11000 - 10000 = 1000
+    // Q3: 16500 - 10000 - 1000 = 5500
+    // Q4: 22000 - 10000 - 6500 = 5500
+    expect(s110.quarters.map((q) => q.requiredPayment)).toEqual([0, 1000, 5500, 5500])
+    expect(s110.totalRequiredPayments).toBeCloseTo(12000, 2)
+  })
+})
 
 describe('calculateSafeHarborSummary', () => {
   it('uses 90% of current-year tax when prior-year tax is not set', () => {

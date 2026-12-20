@@ -1,5 +1,6 @@
 import { UserInputStore } from '../stores/UserInputStore'
 import { TaxFormFactory } from './TaxFormFactory'
+import type { QuarterlyData } from '../types'
 
 export const PERIODS = [
   { name: 'Jan 1 - Mar 31', months: 3, factor: 4, label: 'Q1' },
@@ -49,6 +50,77 @@ export interface ScheduleAICalculationResult {
   withholdingDeemedPaid: number   // Cumulative withholding through this period
   requiredPayment: number         // Net estimated tax payment required for this period
 }
+
+export interface PriorYearSafeHarborQuarter {
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4'
+  dueDate: string
+  quarterlyTarget: number    // 25% of annualTarget
+  cumulativeTarget: number   // 25%, 50%, 75%, 100% of annualTarget
+  withholdingApplied: number // cumulative withholding through this quarter
+  requiredPayment: number    // net estimated payment needed this quarter
+}
+
+export interface PriorYearSafeHarborSchedule {
+  rate: number                  // 1.0 (100%) or 1.1 (110%)
+  annualTarget: number          // priorYearTax * rate
+  quarterlyTarget: number       // annualTarget / 4
+  totalRequiredPayments: number // sum of Q1-Q4 net required payments
+  quarters: PriorYearSafeHarborQuarter[]
+}
+
+/**
+ * Calculates a 4-quarter equal-installment safe harbor payment schedule
+ * (e.g., 90% of current-year tax, or 100%/110% of prior-year total tax),
+ * net of cumulative quarterly withholding.
+ */
+export function calculateSafeHarborPaymentSchedule(
+  baseTax: number,
+  rate: number,
+  withholdingQuarterly: QuarterlyData
+): PriorYearSafeHarborSchedule {
+  const safeBaseTax = Math.max(0, baseTax)
+  const annualTarget = safeBaseTax * rate
+  const quarterlyTarget = annualTarget / 4
+
+  const quarterMeta: Array<{ quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4'; dueDate: string; key: keyof QuarterlyData }> = [
+    { quarter: 'Q1', dueDate: 'Apr 15', key: 'q1' },
+    { quarter: 'Q2', dueDate: 'Jun 15', key: 'q2' },
+    { quarter: 'Q3', dueDate: 'Sep 15', key: 'q3' },
+    { quarter: 'Q4', dueDate: 'Jan 15', key: 'q4' },
+  ]
+
+  let cumulativeWithholding = 0
+  let priorRequiredPayments = 0
+  const quarters: PriorYearSafeHarborQuarter[] = []
+
+  for (let i = 0; i < 4; i++) {
+    const meta = quarterMeta[i]
+    cumulativeWithholding += withholdingQuarterly[meta.key] || 0
+    const cumulativeTarget = quarterlyTarget * (i + 1)
+    const neededTotal = Math.max(0, cumulativeTarget - cumulativeWithholding)
+    const requiredPayment = Math.max(0, neededTotal - priorRequiredPayments)
+    priorRequiredPayments += requiredPayment
+
+    quarters.push({
+      quarter: meta.quarter,
+      dueDate: meta.dueDate,
+      quarterlyTarget,
+      cumulativeTarget,
+      withholdingApplied: cumulativeWithholding,
+      requiredPayment,
+    })
+  }
+
+  return {
+    rate,
+    annualTarget,
+    quarterlyTarget,
+    totalRequiredPayments: priorRequiredPayments,
+    quarters,
+  }
+}
+
+export const calculatePriorYearSafeHarborSchedule = calculateSafeHarborPaymentSchedule
 
 /**
  * Computes the IRS Form 2210 Part I Required Annual Payment (Line 9):
